@@ -3,11 +3,9 @@
 #include <string.h>
 #include "hasta.h"
 
-/*
- * Metni hedefe kopyalar, CSV ayiricisi olan noktali virgulu virgule cevirir.
- * Boylece kullanici adina noktali virgul yazsa da dosya bicimi bozulmaz.
- */
-static void csv_metin_kopyala(char *hedef, int uzunluk, const char *kaynak) {
+/* Metni kopyalar. CSV ayiricisi noktali virgul oldugu icin ad icindeki
+ * noktali virguller virgule cevrilir, dosya bicimi bozulmaz. */
+static void metin_kopyala(char *hedef, int uzunluk, const char *kaynak) {
     int i = 0;
 
     if (kaynak == NULL) {
@@ -21,44 +19,74 @@ static void csv_metin_kopyala(char *hedef, int uzunluk, const char *kaynak) {
     hedef[i] = '\0';
 }
 
-/*
- * Yeni hasta kaydini listenin basina ekler. Basa ekleme sabit zamanli
- * oldugu icin toplu yuklemede tercih edildi. Kullaniciya gosterilen
- * sirali liste agac uzerinden uretilir.
- *
- * Bellek ayrilamazsa liste degismez ve *basarili 0 yapilir. Cagiran
- * taraf bu durumda agaca veya yigita NULL kayit gondermez.
- */
-Hasta *kayit_ekle(Hasta *bas, int tc, const char *ad, int yas,
-                  const char *poliklinik, int *basarili) {
+Hasta *hasta_olustur(int tc, const char *ad, int yas, const char *poliklinik) {
     Hasta *yeni = (Hasta *)malloc(sizeof(Hasta));
 
-    if (basarili != NULL) {
-        *basarili = 0;
-    }
     if (yeni == NULL) {
-        printf("Bellek yetersiz, kayit eklenemedi.\n");
-        return bas;
+        return NULL;
     }
     yeni->tc = tc;
-    /* CSV ayiricisi noktali virgul oldugu icin ad ve poliklinik icindeki
-     * noktali virguller virgule cevrilir, dosya bicimi bozulmaz. */
-    csv_metin_kopyala(yeni->ad, AD_UZUNLUK, ad);
+    metin_kopyala(yeni->ad, AD_UZUNLUK, ad);
     yeni->yas = yas;
-    csv_metin_kopyala(yeni->poliklinik, POLIKLINIK_UZUNLUK, poliklinik);
+    metin_kopyala(yeni->poliklinik, POLIKLINIK_UZUNLUK, poliklinik);
     yeni->durum = 0;
-    yeni->sonraki = bas;
-    if (basarili != NULL) {
-        *basarili = 1;
-    }
+    yeni->sonraki = NULL;
     return yeni;
 }
 
-/*
- * Numarasi verilen kaydi listeden cikarir. Cikarilan dugumun icerigi
- * cagirana kopyalanir, boylece geri alma yigiti bu bilgiyi saklayabilir.
- * Dugumun kendisi burada serbest birakilir.
- */
+/* Basa ekleme: O(1) */
+Hasta *kayit_basa_ekle(Hasta *bas, Hasta *yeni) {
+    if (yeni == NULL) {
+        return bas;
+    }
+    yeni->sonraki = bas;
+    return yeni;
+}
+
+/* Sona ekleme: O(n), listenin sonuna yurur */
+Hasta *kayit_sona_ekle(Hasta *bas, Hasta *yeni) {
+    Hasta *gezen = bas;
+
+    if (yeni == NULL) {
+        return bas;
+    }
+    yeni->sonraki = NULL;
+    if (bas == NULL) {
+        return yeni;
+    }
+    while (gezen->sonraki != NULL) {
+        gezen = gezen->sonraki;
+    }
+    gezen->sonraki = yeni;
+    return bas;
+}
+
+/* Araya ekleme: onceki_tc numarali dugumun hemen arkasina ekler. O(n) */
+Hasta *kayit_araya_ekle(Hasta *bas, int onceki_tc, Hasta *yeni, int *eklendi) {
+    Hasta *gezen = bas;
+
+    if (eklendi != NULL) {
+        *eklendi = 0;
+    }
+    if (yeni == NULL) {
+        return bas;
+    }
+    while (gezen != NULL && gezen->tc != onceki_tc) {
+        gezen = gezen->sonraki;
+    }
+    if (gezen == NULL) {
+        return bas;
+    }
+    yeni->sonraki = gezen->sonraki;
+    gezen->sonraki = yeni;
+    if (eklendi != NULL) {
+        *eklendi = 1;
+    }
+    return bas;
+}
+
+/* Numarasi verilen kaydi listeden cikarir. Dugumun icerigi cagirana
+ * kopyalanir (geri alma yigiti icin), dugum serbest birakilir. */
 Hasta *kayit_sil(Hasta *bas, int tc, Hasta *silinen) {
     Hasta *gezen = bas;
     Hasta *onceki = NULL;
@@ -67,29 +95,26 @@ Hasta *kayit_sil(Hasta *bas, int tc, Hasta *silinen) {
         onceki = gezen;
         gezen = gezen->sonraki;
     }
-
     if (gezen == NULL) {
         return bas;
     }
-
     if (silinen != NULL) {
         *silinen = *gezen;
         silinen->sonraki = NULL;
     }
-
     if (onceki == NULL) {
         bas = gezen->sonraki;
     } else {
         onceki->sonraki = gezen->sonraki;
     }
-
     free(gezen);
     return bas;
 }
 
-/* Dogrusal arama. En kotu durumda O(n). */
+/* Dogrusal arama: en kotu durumda O(n). */
 Hasta *kayit_ara(Hasta *bas, int tc) {
     Hasta *gezen = bas;
+
     while (gezen != NULL) {
         if (gezen->tc == tc) {
             return gezen;
@@ -99,26 +124,29 @@ Hasta *kayit_ara(Hasta *bas, int tc) {
     return NULL;
 }
 
-/* Listenin tamamini ekrana yazar. */
+void hasta_yazdir(const Hasta *h) {
+    printf("%5d | %-28s | %3d yas | %-22s | %s\n",
+           h->tc, h->ad, h->yas, h->poliklinik,
+           h->durum ? "muayenede" : "bekliyor");
+}
+
 void kayit_listele(const Hasta *bas) {
     const Hasta *gezen = bas;
     int sayac = 0;
 
     printf("---- HASTA KAYIT DEFTERI (bagli liste sirasi) ----\n");
     while (gezen != NULL) {
-        printf("%5d | %-28s | %3d yas | %-22s | %s\n",
-               gezen->tc, gezen->ad, gezen->yas, gezen->poliklinik,
-               gezen->durum ? "muayenede" : "bekliyor");
+        hasta_yazdir(gezen);
         gezen = gezen->sonraki;
         sayac++;
     }
     printf("Toplam kayit: %d\n", sayac);
 }
 
-/* Listedeki dugum sayisi. */
 int kayit_say(const Hasta *bas) {
     int sayac = 0;
     const Hasta *gezen = bas;
+
     while (gezen != NULL) {
         sayac++;
         gezen = gezen->sonraki;
@@ -126,15 +154,12 @@ int kayit_say(const Hasta *bas) {
     return sayac;
 }
 
-/*
- * Program kapanirken butun dugumleri serbest birakir.
- * Bellek sizintisi olmamasi icin her ayirmanin karsiligi burada.
- */
+/* Program kapanirken butun dugumleri serbest birakir. */
 void kayit_serbest(Hasta *bas) {
     Hasta *gezen = bas;
-    Hasta *sonraki = NULL;
+
     while (gezen != NULL) {
-        sonraki = gezen->sonraki;
+        Hasta *sonraki = gezen->sonraki;
         free(gezen);
         gezen = sonraki;
     }

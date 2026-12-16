@@ -3,13 +3,11 @@
 #include <string.h>
 #include "dairesel.h"
 
-/*
- * Dairesel listeye eleman ekleme. Isaretci son elemani gosterir,
- * son->sonraki her zaman ilk elemandir. Bu sayede hem basa hem sona
- * sabit zamanda erisilir.
- */
+/* Dairesel listeye ekleme. Isaretci son elemani gosterir,
+ * son->sonraki her zaman ilk elemandir. */
 Poliklinik *poliklinik_ekle(Poliklinik *son, int kod, const char *ad) {
     Poliklinik *yeni = (Poliklinik *)malloc(sizeof(Poliklinik));
+
     if (yeni == NULL) {
         printf("Bellek yetersiz, poliklinik eklenemedi.\n");
         return son;
@@ -18,20 +16,15 @@ Poliklinik *poliklinik_ekle(Poliklinik *son, int kod, const char *ad) {
     snprintf(yeni->ad, POLIKLINIK_AD_UZUNLUK, "%s", ad);
 
     if (son == NULL) {
-        yeni->sonraki = yeni;       /* tek eleman kendine doner */
+        yeni->sonraki = yeni;
         return yeni;
     }
-
-    yeni->sonraki = son->sonraki;   /* yeni eleman basi gosterir */
-    son->sonraki = yeni;            /* eski son yeniye baglanir */
+    yeni->sonraki = son->sonraki;
+    son->sonraki = yeni;
     return yeni;
 }
 
-/*
- * Nobetci poliklinik her gun bir sonrakine gecer. Dairesel liste
- * sayesinde son poliklinikten sonra basa donulur, ayri bir kontrol
- * gerekmez.
- */
+/* Nobetci poliklinik bir sonrakine gecer. Son elemandan sonra basa doner. */
 Poliklinik *poliklinik_ilerle(Poliklinik *son) {
     if (son == NULL) {
         return NULL;
@@ -40,13 +33,12 @@ Poliklinik *poliklinik_ilerle(Poliklinik *son) {
 }
 
 void poliklinik_listele(const Poliklinik *son) {
-    const Poliklinik *gezen = NULL;
+    const Poliklinik *gezen;
 
     if (son == NULL) {
         printf("Poliklinik listesi bos.\n");
         return;
     }
-
     printf("---- POLIKLINIK TURU (dairesel) ----\n");
     gezen = son->sonraki;
     do {
@@ -56,7 +48,7 @@ void poliklinik_listele(const Poliklinik *son) {
 }
 
 int poliklinik_say(const Poliklinik *son) {
-    const Poliklinik *gezen = NULL;
+    const Poliklinik *gezen;
     int sayac = 0;
 
     if (son == NULL) {
@@ -70,14 +62,9 @@ int poliklinik_say(const Poliklinik *son) {
     return sayac;
 }
 
-/*
- * Dairesel listeyi serbest birakir. Son elemanin sonraki alani basa
- * dondugu icin dongu, basa geri gelince kirilir.
- */
 void poliklinik_serbest(Poliklinik *son) {
-    Poliklinik *bas = NULL;
-    Poliklinik *gezen = NULL;
-    Poliklinik *sonraki = NULL;
+    Poliklinik *bas;
+    Poliklinik *gezen;
 
     if (son == NULL) {
         return;
@@ -85,7 +72,7 @@ void poliklinik_serbest(Poliklinik *son) {
     bas = son->sonraki;
     gezen = bas;
     do {
-        sonraki = gezen->sonraki;
+        Poliklinik *sonraki = gezen->sonraki;
         free(gezen);
         gezen = sonraki;
     } while (gezen != bas);

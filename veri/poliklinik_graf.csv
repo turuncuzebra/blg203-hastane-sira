@@ -1,0 +1,13 @@
+kaynak;hedef;mesafe
+Dahiliye;Kardiyoloji;120
+Dahiliye;Ortopedi;180
+Kardiyoloji;Noroloji;150
+Kardiyoloji;Gogus Hastaliklari;220
+Ortopedi;Cocuk Sagligi;90
+Ortopedi;Goz Hastaliklari;160
+Cocuk Sagligi;Kulak Burun Bogaz;110
+Goz Hastaliklari;Dermatoloji;140
+Noroloji;Gogus Hastaliklari;130
+Kulak Burun Bogaz;Uroloji;100
+Dermatoloji;Uroloji;170
+Gogus Hastaliklari;Dermatoloji;200

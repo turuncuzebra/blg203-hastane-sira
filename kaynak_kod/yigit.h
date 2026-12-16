@@ -6,23 +6,18 @@
 /* Geri alinabilecek islem turleri */
 typedef enum {
     ISLEM_EKLE = 1,
-    ISLEM_SIL = 2
+    ISLEM_SIL = 2,          /* silinen hasta sirada beklemiyordu */
+    ISLEM_SIL_SIRADA = 3    /* silinen hasta muayene sirasindaydi */
 } IslemTuru;
 
-/*
- * Geri alma yigiti. Yapilan her degisiklik, tersini uygulayabilmek
- * icin gereken bilgiyle birlikte burada saklanir.
- */
+/* Geri alma yigiti dugumu. Yapilan degisikligin tersini uygulamak
+ * icin gereken kayit kopyasini tutar. */
 typedef struct Islem {
     IslemTuru tur;
-    Hasta yedek;            /* eklenen ya da silinen kaydin kopyasi */
-    struct Islem *sonraki;  /* yigit baglantisi */
+    Hasta yedek;
+    struct Islem *sonraki;
 } Islem;
 
-/*
- * Ekleme basarili olursa *basarili 1, bellek yetersizse 0 olur.
- * Basarisizlikta yigin degismez; cagiran taraf kullaniciyi uyarir.
- */
 Islem *yigit_ekle(Islem *tepe, IslemTuru tur, const Hasta *h, int *basarili);
 Islem *yigit_al(Islem *tepe, Islem *cikan);
 int    yigit_bos(const Islem *tepe);

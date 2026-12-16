@@ -3,10 +3,8 @@
 
 #include "hasta.h"
 
-/*
- * Ikili arama agaci dugumu. Dugum hastayi isaretci ile tutar,
- * boylece ayni kayit hem listede hem agacta tek kopya olarak durur.
- */
+/* Ikili arama agaci dugumu. Hasta kaydina isaretci tutar,
+ * boylece kayit bellekte tek kopya olarak kalir. */
 typedef struct AgacDugum {
     Hasta *hasta;
     struct AgacDugum *sol;
@@ -16,7 +14,9 @@ typedef struct AgacDugum {
 AgacDugum *agac_ekle(AgacDugum *kok, Hasta *h);
 AgacDugum *agac_ara(AgacDugum *kok, int tc);
 AgacDugum *agac_sil(AgacDugum *kok, int tc);
-void agac_sirali(const AgacDugum *kok);
+void agac_sirali(const AgacDugum *kok);      /* inorder */
+void agac_preorder(const AgacDugum *kok);
+void agac_postorder(const AgacDugum *kok);
 void agac_ciz(const AgacDugum *kok);
 int  agac_yukseklik(const AgacDugum *kok);
 int  agac_dugum_say(const AgacDugum *kok);

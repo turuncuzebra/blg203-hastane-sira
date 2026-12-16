@@ -3,7 +3,7 @@
 
 #define POLIKLINIK_AD_UZUNLUK 40
 
-/* Dairesel listenin dugumu. Son elemanin sonraki alani basa doner. */
+/* Dairesel liste dugumu. Son elemanin sonraki alani basa doner. */
 typedef struct Poliklinik {
     int kod;
     char ad[POLIKLINIK_AD_UZUNLUK];

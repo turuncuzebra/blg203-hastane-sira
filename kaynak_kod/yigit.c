@@ -2,11 +2,7 @@
 #include <stdlib.h>
 #include "yigit.h"
 
-/*
- * Yigita eleman ekleme. Yigit bagli liste ile kuruldu, ekleme ve
- * cikarma listenin basindan yapildigi icin ikisi de sabit zamandadir.
- * Dizi ile kurulsaydi sabit bir geri alma derinligi secmek gerekirdi.
- */
+/* Yigita ekleme (push). Bagli liste ile kuruldu, ekleme ve cikarma O(1). */
 Islem *yigit_ekle(Islem *tepe, IslemTuru tur, const Hasta *h, int *basarili) {
     Islem *yeni;
 
@@ -31,12 +27,14 @@ Islem *yigit_ekle(Islem *tepe, IslemTuru tur, const Hasta *h, int *basarili) {
     return yeni;
 }
 
-/* Yigitin tepesindeki kaydi cikarir ve icerigini cagirana verir. */
+/* Yigitin tepesindeki kaydi cikarir (pop) ve icerigini cagirana verir. */
 Islem *yigit_al(Islem *tepe, Islem *cikan) {
+    Islem *yeniTepe;
+
     if (tepe == NULL) {
         return NULL;
     }
-    Islem *yeniTepe = tepe->sonraki;
+    yeniTepe = tepe->sonraki;
     if (cikan != NULL) {
         *cikan = *tepe;
         cikan->sonraki = NULL;
@@ -51,9 +49,9 @@ int yigit_bos(const Islem *tepe) {
 
 void yigit_serbest(Islem *tepe) {
     Islem *gezen = tepe;
-    Islem *sonraki = NULL;
+
     while (gezen != NULL) {
-        sonraki = gezen->sonraki;
+        Islem *sonraki = gezen->sonraki;
         free(gezen);
         gezen = sonraki;
     }

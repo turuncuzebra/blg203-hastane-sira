@@ -12,6 +12,7 @@ void kuyruk_baslat(Kuyruk *k) {
 /* Numarasi verilen hasta kuyrukta bekliyor mu? */
 int kuyruk_iceriyor(const Kuyruk *k, int tc) {
     const Bekleyen *gezen = k->on;
+
     while (gezen != NULL) {
         if (gezen->tc == tc) {
             return 1;
@@ -21,12 +22,7 @@ int kuyruk_iceriyor(const Kuyruk *k, int tc) {
     return 0;
 }
 
-/*
- * Kuyrugun sonuna ekleme. Ilk gelen ilk cikar kurali geregi
- * hastalar bu sirada cagrilir. Ayni numara ikinci kez eklenmez,
- * boylece kayit defteri ile sira birbirinden kopmaz.
- * Bellek ayrilamazsa 0 doner ve cagiran taraf kullaniciya bildirir.
- */
+/* Kuyrugun sonuna ekleme (FIFO). Ayni numara ikinci kez eklenmez. */
 int kuyruk_ekle(Kuyruk *k, int tc, const char *ad) {
     Bekleyen *yeni;
 
@@ -53,10 +49,7 @@ int kuyruk_ekle(Kuyruk *k, int tc, const char *ad) {
     return 1;
 }
 
-/*
- * Siradan cikarma. Kayit defterinden silinen hasta kuyrukta
- * beklemesin diye kullanilir. Bulunursa 1, bulunamazsa 0 doner.
- */
+/* Siradan cikarma. Kaydi silinen hasta kuyrukta kalmasin diye kullanilir. */
 int kuyruk_sil(Kuyruk *k, int tc) {
     Bekleyen *gezen = k->on;
     Bekleyen *onceki = NULL;
@@ -81,15 +74,14 @@ int kuyruk_sil(Kuyruk *k, int tc) {
     return 1;
 }
 
-/*
- * Kuyrugun basindan cikarma. Bos kuyrukta 0 doner, cagiran taraf
- * kullaniciya mesaj verir. Program cokmez.
- */
+/* Kuyrugun basindan cikarma. Bos kuyrukta 0 doner. */
 int kuyruk_cikar(Kuyruk *k, int *tc, char *ad) {
+    Bekleyen *cikan;
+
     if (k->on == NULL) {
         return 0;
     }
-    Bekleyen *cikan = k->on;
+    cikan = k->on;
     *tc = cikan->tc;
     if (ad != NULL) {
         snprintf(ad, BEKLEYEN_AD_UZUNLUK, "%s", cikan->ad);
@@ -119,12 +111,11 @@ void kuyruk_listele(const Kuyruk *k) {
     }
 }
 
-/* Butun kuyruk dugumlerini serbest birakir. */
 void kuyruk_serbest(Kuyruk *k) {
     Bekleyen *gezen = k->on;
-    Bekleyen *sonraki = NULL;
+
     while (gezen != NULL) {
-        sonraki = gezen->sonraki;
+        Bekleyen *sonraki = gezen->sonraki;
         free(gezen);
         gezen = sonraki;
     }

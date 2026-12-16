@@ -1,13 +1,9 @@
 /*
  * Hastane Hasta Sira ve Bekleme Sistemi
- * BLG203 Veri Yapilari donem projesi, Cengiz Kilic 251205027
+ * BLG203 Veri Yapilari donem projesi - Cengiz Kilic 251205027
  *
- * Kullanilan veri yapilari, hafta 1-7 konulari:
- *   - Tek yonlu bagli liste : hasta kayit defteri
- *   - Ikili arama agaci     : numaraya gore hizli arama, sirali listeleme
- *   - Kuyruk                : muayene bekleme sirasi, ilk gelen ilk cikar
- *   - Yigit                 : son islemi geri alma
- *   - Dairesel bagli liste  : nobetci poliklinik turu
+ * Bagli liste, ikili arama agaci, hash tablosu, kuyruk, yigit,
+ * dairesel liste, graf (BFS/DFS/Dijkstra), siralama ve ikili arama.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,66 +11,91 @@
 #include <limits.h>
 #include <errno.h>
 #include <time.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include "hasta.h"
 #include "agac.h"
-#include "yigit.h"
+#include "hash.h"
 #include "kuyruk.h"
+#include "yigit.h"
 #include "dairesel.h"
+#include "graf.h"
+#include "siralama.h"
 #include "dosya.h"
 
 #define YAS_UST 130
 #define VERI_YOLU "veri/hastalar.csv"
+#define GRAF_YOLU "veri/poliklinik_graf.csv"
 #define GIRDI_UZUNLUK 128
+#define CIKTI_CSV "benchmark.csv"
+
+/* Programin sahip oldugu tum veri yapilari tek yapida toplanir. */
+typedef struct Sistem {
+    Hasta *kayitlar;            /* bagli liste */
+    AgacDugum *agac;            /* ikili arama agaci */
+    HashTablo hash;             /* hash tablosu */
+    Kuyruk kuyruk;              /* muayene sirasi */
+    Islem *yigit;               /* geri alma yigiti */
+    Poliklinik *poliklinikSon;  /* dairesel liste */
+    Graf graf;                  /* poliklinik sevk agi */
+} Sistem;
+
+/* Girdi akisi bittiginde 1 olur, menu dongusu temiz kapanir. */
+static int girdi_bitti = 0;
 
 static double simdi_ms(void);
 static void menuyu_yaz(void);
 static int sayi_oku(const char *soru, int *hedef);
 static void metin_oku(const char *soru, char *hedef, int uzunluk);
-static Hasta *hasta_ekle_akis(Hasta *kayitlar, AgacDugum **agac, Islem **yigit);
-static Hasta *hasta_sil_akis(Hasta *kayitlar, AgacDugum **agac, Islem **yigit, Kuyruk *kuyruk);
+static void sistem_baslat(Sistem *s);
+static void hasta_ekle_akis(Sistem *s);
+static void hasta_sil_akis(Sistem *s);
+static void geri_al_akis(Sistem *s);
+static void arama_akis(const Sistem *s, int hashIle);
+static void siralama_akis(const Sistem *s);
+static int dugum_sor(const Sistem *s, const char *soru);
 static void benchmark(void);
 
-/* Girdi akisi bittiginde 1 olur. Menu dongusu bu bayragi gorup
-   sonsuz donguye girmeden kayitlari yazip temiz kapanir. */
-static int girdi_bitti = 0;
-
 int main(int argc, char **argv) {
-    Hasta *kayitlar = NULL;
-    AgacDugum *agac = NULL;
-    Islem *yigit = NULL;
-    Kuyruk kuyruk;
-    Poliklinik *poliklinikSon = NULL;
-    int kayit = 0;
+    Sistem s;
     const char *veriYolu = VERI_YOLU;
+    int kayit;
+    int calisiyor = 1;
 
-    /* Olcum modu: raporun deneysel bolumu icin */
+    /* Olcum modu: hastane --benchmark */
     if (argc > 1 && strcmp(argv[1], "--benchmark") == 0) {
         benchmark();
         return 0;
     }
-
-    /* Istege bagli veri dosyasi: hastane.exe veri/demo_hastalar.csv */
     if (argc > 1) {
         veriYolu = argv[1];
     }
 
-    kuyruk_baslat(&kuyruk);
+    sistem_baslat(&s);
 
-    kayit = dosya_oku(veriYolu, &kayitlar, &agac);
+    /* 1) Poliklinik sevk agi ve dairesel poliklinik listesi */
+    kayit = dosya_graf_oku(GRAF_YOLU, &s.graf);
+    if (kayit < 0) {
+        printf("Uyari: %s bulunamadi. Sevk agi ve poliklinik listesi bos.\n", GRAF_YOLU);
+    } else {
+        int i;
+        printf("Sevk agi yuklendi: %d poliklinik, %d baglanti.\n",
+               s.graf.dugumSayisi, kayit);
+        for (i = 0; i < s.graf.dugumSayisi; i++) {
+            s.poliklinikSon = poliklinik_ekle(s.poliklinikSon, i + 1, s.graf.adlar[i]);
+        }
+    }
+
+    /* 2) Hasta kayitlari: liste, agac ve hash birlikte doldurulur */
+    kayit = dosya_oku(veriYolu, &s.kayitlar, &s.agac, &s.hash);
     if (kayit < 0) {
         printf("Uyari: %s bulunamadi. Bos kayitla basliyoruz.\n", veriYolu);
     } else {
         printf("%d hasta kaydi yuklendi.\n", kayit);
     }
 
-    poliklinikSon = poliklinik_ekle(poliklinikSon, 1, "Dahiliye");
-    poliklinikSon = poliklinik_ekle(poliklinikSon, 2, "Kardiyoloji");
-    poliklinikSon = poliklinik_ekle(poliklinikSon, 3, "Ortopedi");
-    poliklinikSon = poliklinik_ekle(poliklinikSon, 4, "Cocuk Sagligi");
-    poliklinikSon = poliklinik_ekle(poliklinikSon, 5, "Goz Hastaliklari");
-
-    int calisiyor = 1;
     while (calisiyor) {
         int secim = 0;
         menuyu_yaz();
@@ -89,76 +110,93 @@ int main(int argc, char **argv) {
 
         switch (secim) {
         case 1:
-            kayitlar = hasta_ekle_akis(kayitlar, &agac, &yigit);
+            hasta_ekle_akis(&s);
             break;
-
         case 2:
-            kayitlar = hasta_sil_akis(kayitlar, &agac, &yigit, &kuyruk);
+            hasta_sil_akis(&s);
             break;
-
-        case 3: {
-            int tc = 0;
-            if (!sayi_oku("Hasta numarasi: ", &tc)) {
-                printf("Gecersiz numara.\n");
+        case 3:
+            kayit_listele(s.kayitlar);
+            break;
+        case 4:
+            geri_al_akis(&s);
+            break;
+        case 5:
+            arama_akis(&s, 1);
+            break;
+        case 6:
+            arama_akis(&s, 0);
+            break;
+        case 7:
+            if (s.agac == NULL) {
+                printf("Agac bos.\n");
+            } else {
+                printf("---- SIRALI LISTE (inorder: sol - kok - sag) ----\n");
+                agac_sirali(s.agac);
+                printf("Dugum sayisi: %d, yukseklik: %d\n",
+                       agac_dugum_say(s.agac), agac_yukseklik(s.agac));
+            }
+            break;
+        case 8: {
+            int tur = 0;
+            if (!sayi_oku("Dolasma turu (1 preorder, 2 postorder): ", &tur) ||
+                (tur != 1 && tur != 2)) {
+                printf("Gecersiz secim.\n");
                 break;
             }
-            AgacDugum *bulunan = agac_ara(agac, tc);
-            if (bulunan == NULL) {
-                printf("Kayit bulunamadi: %d\n", tc);
+            if (s.agac == NULL) {
+                printf("Agac bos.\n");
+                break;
+            }
+            if (tur == 1) {
+                printf("---- PREORDER (kok - sol - sag) ----\n");
+                agac_preorder(s.agac);
             } else {
-                printf("%5d | %-28s | %3d yas | %-22s | %s\n",
-                       bulunan->hasta->tc, bulunan->hasta->ad, bulunan->hasta->yas,
-                       bulunan->hasta->poliklinik,
-                       bulunan->hasta->durum ? "muayenede" : "bekliyor");
+                printf("---- POSTORDER (sol - sag - kok) ----\n");
+                agac_postorder(s.agac);
             }
             break;
         }
-
-        case 4:
-            printf("---- SIRALI LISTE (agac, kucukten buyuge) ----\n");
-            agac_sirali(agac);
-            printf("Dugum sayisi: %d, agac yuksekligi: %d\n",
-                   agac_dugum_say(agac), agac_yukseklik(agac));
+        case 9:
+            agac_ciz(s.agac);
             break;
-
-        case 5:
-            kayit_listele(kayitlar);
+        case 10:
+            hash_istatistik(&s.hash);
             break;
-
-        case 6: {
+        case 11: {
             int tc = 0;
+            Hasta *dugum;
             if (!sayi_oku("Siraya eklenecek hasta no: ", &tc) || tc <= 0) {
                 printf("Gecersiz numara.\n");
                 break;
             }
-            AgacDugum *dugum = agac_ara(agac, tc);
+            dugum = hash_ara(&s.hash, tc);
             if (dugum == NULL) {
                 printf("Hasta kaydi bulunamadi, siraya alinmadi.\n");
                 break;
             }
-            if (dugum->hasta->durum == 1) {
+            if (dugum->durum == 1) {
                 printf("Hasta su anda muayenede, yeniden siraya alinamaz.\n");
                 break;
             }
-            if (kuyruk_iceriyor(&kuyruk, tc)) {
+            if (kuyruk_iceriyor(&s.kuyruk, tc)) {
                 printf("Hasta zaten sirada bekliyor.\n");
                 break;
             }
-            if (kuyruk_ekle(&kuyruk, tc, dugum->hasta->ad)) {
-                printf("Hasta siraya alindi. Sirada %d hasta var.\n", kuyruk.adet);
+            if (kuyruk_ekle(&s.kuyruk, tc, dugum->ad)) {
+                printf("Hasta siraya alindi. Sirada %d hasta var.\n", s.kuyruk.adet);
             } else {
                 printf("Hasta siraya alinamadi.\n");
             }
             break;
         }
-
-        case 7: {
+        case 12: {
             int tc = 0;
             char ad[BEKLEYEN_AD_UZUNLUK];
-            if (kuyruk_cikar(&kuyruk, &tc, ad)) {
-                AgacDugum *dugum = agac_ara(agac, tc);
+            if (kuyruk_cikar(&s.kuyruk, &tc, ad)) {
+                Hasta *dugum = hash_ara(&s.hash, tc);
                 if (dugum != NULL) {
-                    dugum->hasta->durum = 1;
+                    dugum->durum = 1;
                 }
                 printf("Siradaki hasta cagrildi: %d %s (muayeneye alindi)\n", tc, ad);
             } else {
@@ -166,134 +204,151 @@ int main(int argc, char **argv) {
             }
             break;
         }
-
-        case 8: {
+        case 13: {
             int tc = 0;
+            Hasta *dugum;
             if (!sayi_oku("Muayenesi bitecek hasta no: ", &tc)) {
                 printf("Gecersiz numara.\n");
                 break;
             }
-            AgacDugum *dugum = agac_ara(agac, tc);
+            dugum = hash_ara(&s.hash, tc);
             if (dugum == NULL) {
                 printf("Hasta kaydi bulunamadi.\n");
-            } else if (dugum->hasta->durum == 0) {
+            } else if (dugum->durum == 0) {
                 printf("Bu hasta su anda muayenede degil.\n");
             } else {
-                dugum->hasta->durum = 0;
+                dugum->durum = 0;
                 printf("Muayene tamamlandi: %d\n", tc);
             }
             break;
         }
-
-        case 9: {
-            Islem cikan;
-            cikan.tur = (IslemTuru)0;
-            yigit = yigit_al(yigit, &cikan);
-            if (yigit == NULL && cikan.tur == 0) {
-                printf("Geri alinacak islem yok.\n");
+        case 14:
+            kuyruk_listele(&s.kuyruk);
+            break;
+        case 15:
+            if (s.poliklinikSon == NULL) {
+                printf("Poliklinik listesi bos.\n");
                 break;
             }
-            if (cikan.tur == ISLEM_EKLE) {
-                /* Once agac dugumu kaldirilir. AgacDugum hasta isaretcisi uzerinden tc
-                 * okudugu icin kayit_sil'den sonra cagrilirsa serbest birakilmis
-                 * bellege erisilir (use-after-free). */
-                agac = agac_sil(agac, cikan.yedek.tc);
-                kayitlar = kayit_sil(kayitlar, cikan.yedek.tc, NULL);
-                if (kuyruk_sil(&kuyruk, cikan.yedek.tc)) {
-                    printf("Hasta muayene sirasindan da cikarildi.\n");
-                }
-                printf("Geri alindi: %d numarali kayit eklemesi iptal edildi.\n", cikan.yedek.tc);
+            poliklinik_listele(s.poliklinikSon);
+            s.poliklinikSon = poliklinik_ilerle(s.poliklinikSon);
+            printf("Bugunun nobetci poliklinigi: %s\n", s.poliklinikSon->ad);
+            break;
+        case 16: case 17: {
+            int d = dugum_sor(&s, "Baslangic poliklinigi: ");
+            if (d == -1) {
+                break;
+            }
+            if (secim == 16) {
+                graf_bfs(&s.graf, d);
             } else {
-                int eklendi = 0;
-                kayitlar = kayit_ekle(kayitlar, cikan.yedek.tc, cikan.yedek.ad,
-                                      cikan.yedek.yas, cikan.yedek.poliklinik, &eklendi);
-                if (!eklendi) {
-                    printf("Geri alinamadi, bellek yetersiz.\n");
-                    break;
-                }
-                Hasta *geri = kayit_ara(kayitlar, cikan.yedek.tc);
-                if (geri != NULL) {
-                    geri->durum = cikan.yedek.durum;
-                    agac = agac_ekle(agac, geri);
-                }
-                printf("Geri alindi: %d numarali silme islemi iptal edildi.\n", cikan.yedek.tc);
-                if (cikan.yedek.durum == 1) {
-                    printf("Kayit muayenede durumunda geri geldi.\n");
-                }
+                graf_dfs(&s.graf, d);
             }
             break;
         }
-
-        case 10:
-            printf("---- AGAC GORUNUMU (yatay) ----\n");
-            agac_ciz(agac);
+        case 18: {
+            int a = dugum_sor(&s, "Baslangic poliklinigi: ");
+            int b;
+            if (a == -1) {
+                break;
+            }
+            b = dugum_sor(&s, "Hedef poliklinik: ");
+            if (b == -1) {
+                break;
+            }
+            graf_en_kisa_yol(&s.graf, a, b);
             break;
-
-        case 11:
-            poliklinik_listele(poliklinikSon);
-            poliklinikSon = poliklinik_ilerle(poliklinikSon);
-            printf("Bugunun nobetci poliklinigi: %s\n", poliklinikSon->ad);
+        }
+        case 19:
+            siralama_akis(&s);
             break;
-
-        case 12:
-            kuyruk_listele(&kuyruk);
+        case 20:
+            benchmark();
             break;
-
         case 0:
             calisiyor = 0;
             break;
-
         default:
             printf("Gecersiz secim. Menudeki bir numarayi girin.\n");
             break;
         }
     }
 
-    kayit = dosya_yaz(veriYolu, kayitlar);
+    kayit = dosya_yaz(veriYolu, s.kayitlar);
     if (kayit < 0) {
         printf("Kayitlar dosyaya yazilamadi. Program kapatiliyor.\n");
     } else {
         printf("%d kayit dosyaya yazildi. Program kapatiliyor.\n", kayit);
     }
 
-    /* Bellek temizligi: her yapi kendi dugumlerini birakir */
-    yigit_serbest(yigit);
-    kuyruk_serbest(&kuyruk);
-    poliklinik_serbest(poliklinikSon);
-    agac_serbest(agac);
-    kayit_serbest(kayitlar);
+    /* Bellek temizligi: her yapi kendi dugumlerini serbest birakir */
+    yigit_serbest(s.yigit);
+    kuyruk_serbest(&s.kuyruk);
+    poliklinik_serbest(s.poliklinikSon);
+    hash_serbest(&s.hash);
+    agac_serbest(s.agac);
+    kayit_serbest(s.kayitlar);
+    graf_serbest(&s.graf);
     return 0;
+}
+
+static void sistem_baslat(Sistem *s) {
+    s->kayitlar = NULL;
+    s->agac = NULL;
+    hash_baslat(&s->hash);
+    kuyruk_baslat(&s->kuyruk);
+    s->yigit = NULL;
+    s->poliklinikSon = NULL;
+    graf_baslat(&s->graf);
 }
 
 static void menuyu_yaz(void) {
     printf("\n=== HASTANE HASTA SIRA VE BEKLEME SISTEMI ===\n");
-    printf(" 1) Hasta kaydi ekle\n");
-    printf(" 2) Hasta kaydi sil\n");
-    printf(" 3) Numaraya gore hasta ara (agac)\n");
-    printf(" 4) Kayitlari sirali listele (agac)\n");
-    printf(" 5) Kayitlari liste sirasinda goster (bagli liste)\n");
-    printf(" 6) Siraya hasta ekle (kuyruk)\n");
-    printf(" 7) Siradaki hastayi cagir\n");
-    printf(" 8) Muayeneyi bitir\n");
-    printf(" 9) Son islemi geri al (yigit)\n");
-    printf("10) Agaci ekrana ciz\n");
-    printf("11) Nobetci poliklinik turu (dairesel liste)\n");
-    printf("12) Muayene sirasini goster\n");
+    printf("-- Bagli liste --\n");
+    printf(" 1) Hasta ekle (basa / sona / araya)\n");
+    printf(" 2) Hasta sil\n");
+    printf(" 3) Kayitlari liste sirasinda goster\n");
+    printf(" 4) Son islemi geri al (yigit)\n");
+    printf("-- Arama ve agac --\n");
+    printf(" 5) Numaraya gore ara (hash tablosu)\n");
+    printf(" 6) Numaraya gore ara (ikili arama agaci)\n");
+    printf(" 7) Sirali listele (inorder)\n");
+    printf(" 8) Agac dolasmasi (preorder / postorder)\n");
+    printf(" 9) Agaci ekrana ciz\n");
+    printf("10) Hash tablosu istatistigi\n");
+    printf("-- Muayene sirasi --\n");
+    printf("11) Siraya hasta ekle (kuyruk)\n");
+    printf("12) Siradaki hastayi cagir\n");
+    printf("13) Muayeneyi bitir\n");
+    printf("14) Muayene sirasini goster\n");
+    printf("15) Nobetci poliklinik turu (dairesel liste)\n");
+    printf("-- Poliklinik sevk agi --\n");
+    printf("16) BFS dolasmasi\n");
+    printf("17) DFS dolasmasi\n");
+    printf("18) En kisa sevk yolu (Dijkstra)\n");
+    printf("-- Siralama ve arama --\n");
+    printf("19) Sirala ve ikili arama yap (merge / insertion)\n");
+    printf("20) Performans olcumu\n");
     printf(" 0) Cikis\n");
 }
 
-/* Milisaniye cozunurluklu saat. clock() yerine kullanildi,
-   cunku clock() Windows'ta 15 ms adimlarla ilerliyor. */
+/* Milisaniye cozunurluklu saat. Windows'ta QueryPerformanceCounter,
+ * diger sistemlerde C11 timespec_get kullanilir. */
 static double simdi_ms(void) {
+#ifdef _WIN32
+    LARGE_INTEGER frekans;
+    LARGE_INTEGER sayac;
+    QueryPerformanceFrequency(&frekans);
+    QueryPerformanceCounter(&sayac);
+    return (double)sayac.QuadPart * 1000.0 / (double)frekans.QuadPart;
+#else
     struct timespec ts;
     timespec_get(&ts, TIME_UTC);
     return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1000000.0;
+#endif
 }
 
-/*
- * Kullanicidan sayi okur. Harf girilirse 0 doner ve program cokmez,
- * cagiran taraf uyari yazip menuye geri doner.
- */
+/* Kullanicidan sayi okur. Harf veya tasma olursa 0 doner, program cokmez. */
 static int sayi_oku(const char *soru, int *hedef) {
     char satir[GIRDI_UZUNLUK];
     char *son = NULL;
@@ -304,33 +359,25 @@ static int sayi_oku(const char *soru, int *hedef) {
         girdi_bitti = 1;
         return 0;
     }
-    /* Satir tampona sigmadiysa kalan karakterleri at, sonraki giris kaymasin */
     if (strchr(satir, '\n') == NULL) {
         int c;
         while ((c = getchar()) != '\n' && c != EOF) {
-            /* bosalt */
+            /* satirin kalanini at */
         }
     }
-
-    /* Windows uzerinde long 32 bit oldugu icin strtol tasan degeri
-     * LONG_MAX'a sabitler ve hata sessizce kaybolur. strtoll ile 64 bit
-     * cozumleyip aralik denetimi elle yapiliyor. */
     errno = 0;
     deger = strtoll(satir, &son, 10);
-    if (errno == ERANGE) {
-        return 0;                       /* tasma */
-    }
-    if (son == satir) {
-        return 0;                       /* hic sayi yok */
+    if (errno == ERANGE || son == satir) {
+        return 0;
     }
     while (*son == ' ' || *son == '\t' || *son == '\r' || *son == '\n') {
         son++;
     }
     if (*son != '\0') {
-        return 0;                       /* 12abc gibi girdiler reddedilir */
+        return 0;
     }
     if (deger < INT_MIN || deger > INT_MAX) {
-        return 0;                       /* tasma */
+        return 0;
     }
     *hedef = (int)deger;
     return 1;
@@ -338,103 +385,136 @@ static int sayi_oku(const char *soru, int *hedef) {
 
 static void metin_oku(const char *soru, char *hedef, int uzunluk) {
     char satir[GIRDI_UZUNLUK];
+
     printf("%s", soru);
     if (fgets(satir, GIRDI_UZUNLUK, stdin) == NULL) {
         girdi_bitti = 1;
         hedef[0] = '\0';
         return;
     }
-    /* Uzun girislerde satir sonuna kadar okuyup tamponu bosalt */
     if (strchr(satir, '\n') == NULL) {
         int c;
         while ((c = getchar()) != '\n' && c != EOF) {
-            /* bosalt */
+            /* satirin kalanini at */
         }
     }
     satir[strcspn(satir, "\r\n")] = '\0';
     snprintf(hedef, (size_t)uzunluk, "%.*s", uzunluk - 1, satir);
 }
 
-static Hasta *hasta_ekle_akis(Hasta *kayitlar, AgacDugum **agac, Islem **yigit) {
+/* Hasta ekleme: basa, sona veya araya. Numara benzersiz olmali. */
+static void hasta_ekle_akis(Sistem *s) {
+    int yer = 0;
     int tc = 0;
     int yas = 0;
-    char ad[AD_UZUNLUK];
-    char poliklinik[POLIKLINIK_UZUNLUK];
+    int onceki_tc = 0;
     int eklendi = 0;
     int yigitOk = 0;
-    Hasta *eklenen = NULL;
+    char ad[AD_UZUNLUK];
+    char poliklinik[POLIKLINIK_UZUNLUK];
+    Hasta *yeni;
 
+    if (!sayi_oku("Ekleme yeri (1 basa, 2 sona, 3 araya): ", &yer) ||
+        yer < 1 || yer > 3) {
+        printf("Gecersiz ekleme yeri, kayit eklenmedi.\n");
+        return;
+    }
     if (!sayi_oku("Hasta no: ", &tc) || tc <= 0) {
         printf("Gecersiz numara, kayit eklenmedi.\n");
-        return kayitlar;
+        return;
     }
-    if (agac_ara(*agac, tc) != NULL) {
+    if (hash_ara(&s->hash, tc) != NULL) {
         printf("Bu numara zaten kayitli, tekrar eklenmedi.\n");
-        return kayitlar;
+        return;
     }
-
     metin_oku("Hasta adi soyadi: ", ad, AD_UZUNLUK);
     if (ad[0] == '\0') {
         printf("Hasta adi bos olamaz, kayit eklenmedi.\n");
-        return kayitlar;
+        return;
     }
     if (!sayi_oku("Yas: ", &yas) || yas < 0 || yas > YAS_UST) {
         printf("Gecersiz yas, kayit eklenmedi.\n");
-        return kayitlar;
+        return;
     }
     metin_oku("Poliklinik: ", poliklinik, POLIKLINIK_UZUNLUK);
     if (poliklinik[0] == '\0') {
         printf("Poliklinik bos olamaz, kayit eklenmedi.\n");
-        return kayitlar;
+        return;
+    }
+    if (yer == 3) {
+        if (!sayi_oku("Hangi hasta numarasindan sonra: ", &onceki_tc) ||
+            kayit_ara(s->kayitlar, onceki_tc) == NULL) {
+            printf("Onceki kayit bulunamadi, kayit eklenmedi.\n");
+            return;
+        }
     }
 
-    kayitlar = kayit_ekle(kayitlar, tc, ad, yas, poliklinik, &eklendi);
-    if (!eklendi) {
-        printf("Kayit eklenemedi.\n");
-        return kayitlar;
+    yeni = hasta_olustur(tc, ad, yas, poliklinik);
+    if (yeni == NULL) {
+        printf("Bellek yetersiz, kayit eklenemedi.\n");
+        return;
     }
-    eklenen = kayit_ara(kayitlar, tc);
-    if (eklenen == NULL) {
+    if (!hash_ekle(&s->hash, yeni)) {
+        free(yeni);
         printf("Kayit eklenemedi.\n");
-        return kayitlar;
+        return;
     }
-    *agac = agac_ekle(*agac, eklenen);
-    *yigit = yigit_ekle(*yigit, ISLEM_EKLE, eklenen, &yigitOk);
-    printf("Hasta kaydi eklendi: %d\n", tc);
+    if (yer == 1) {
+        s->kayitlar = kayit_basa_ekle(s->kayitlar, yeni);
+    } else if (yer == 2) {
+        s->kayitlar = kayit_sona_ekle(s->kayitlar, yeni);
+    } else {
+        s->kayitlar = kayit_araya_ekle(s->kayitlar, onceki_tc, yeni, &eklendi);
+        if (!eklendi) {
+            hash_sil(&s->hash, tc);
+            free(yeni);
+            printf("Kayit eklenemedi.\n");
+            return;
+        }
+    }
+    s->agac = agac_ekle(s->agac, yeni);
+    s->yigit = yigit_ekle(s->yigit, ISLEM_EKLE, yeni, &yigitOk);
+    if (yer == 1) {
+        printf("Hasta kaydi listenin basina eklendi: %d\n", tc);
+    } else if (yer == 2) {
+        printf("Hasta kaydi listenin sonuna eklendi: %d\n", tc);
+    } else {
+        printf("Hasta kaydi %d numarali kaydin arkasina eklendi: %d\n", onceki_tc, tc);
+    }
     if (!yigitOk) {
         printf("Uyari: geri alma kaydi tutulamadi.\n");
     }
-    return kayitlar;
 }
 
-static Hasta *hasta_sil_akis(Hasta *kayitlar, AgacDugum **agac, Islem **yigit, Kuyruk *kuyruk) {
+/* Hasta silme: kayit liste, agac, hash ve siradan cikarilir. */
+static void hasta_sil_akis(Sistem *s) {
     int tc = 0;
     int yigitOk = 0;
     int sirada = 0;
     int muayenede = 0;
     Hasta yedek;
-    Hasta *bulunan = NULL;
+    Hasta *bulunan;
 
     if (!sayi_oku("Silinecek hasta no: ", &tc) || tc <= 0) {
         printf("Gecersiz numara.\n");
-        return kayitlar;
+        return;
     }
-
-    bulunan = kayit_ara(kayitlar, tc);
+    bulunan = hash_ara(&s->hash, tc);
     if (bulunan == NULL) {
         printf("Kayit bulunamadi.\n");
-        return kayitlar;
+        return;
     }
-
-    sirada = kuyruk_iceriyor(kuyruk, tc);
+    sirada = kuyruk_iceriyor(&s->kuyruk, tc);
     muayenede = bulunan->durum;
-    /* Ayni gerekce: agac dugumu serbest birakilmadan once kaldirilmali. */
-    *agac = agac_sil(*agac, tc);
-    kayitlar = kayit_sil(kayitlar, tc, &yedek);
+
+    /* Once agac ve hash dugumleri kaldirilir; hasta dugumu hala gecerli. */
+    s->agac = agac_sil(s->agac, tc);
+    hash_sil(&s->hash, tc);
+    s->kayitlar = kayit_sil(s->kayitlar, tc, &yedek);
     if (sirada) {
-        (void)kuyruk_sil(kuyruk, tc);
+        (void)kuyruk_sil(&s->kuyruk, tc);
     }
-    *yigit = yigit_ekle(*yigit, ISLEM_SIL, &yedek, &yigitOk);
+    s->yigit = yigit_ekle(s->yigit, sirada ? ISLEM_SIL_SIRADA : ISLEM_SIL, &yedek, &yigitOk);
     printf("Hasta kaydi silindi: %d (geri alinabilir)\n", tc);
     if (sirada) {
         printf("Hasta muayene sirasindan da cikarildi.\n");
@@ -445,125 +525,334 @@ static Hasta *hasta_sil_akis(Hasta *kayitlar, AgacDugum **agac, Islem **yigit, K
     if (!yigitOk) {
         printf("Uyari: geri alma kaydi tutulamadi.\n");
     }
-    return kayitlar;
+}
+
+/* Son islemi geri alir: yigitin tepesindeki kayda bakar. */
+static void geri_al_akis(Sistem *s) {
+    Islem cikan;
+
+    cikan.tur = (IslemTuru)0;
+    s->yigit = yigit_al(s->yigit, &cikan);
+    if (cikan.tur == 0) {
+        printf("Geri alinacak islem yok.\n");
+        return;
+    }
+    if (cikan.tur == ISLEM_EKLE) {
+        s->agac = agac_sil(s->agac, cikan.yedek.tc);
+        hash_sil(&s->hash, cikan.yedek.tc);
+        s->kayitlar = kayit_sil(s->kayitlar, cikan.yedek.tc, NULL);
+        if (kuyruk_sil(&s->kuyruk, cikan.yedek.tc)) {
+            printf("Hasta muayene sirasindan da cikarildi.\n");
+        }
+        printf("Geri alindi: %d numarali kayit eklemesi iptal edildi.\n", cikan.yedek.tc);
+    } else {
+        Hasta *geri = hasta_olustur(cikan.yedek.tc, cikan.yedek.ad,
+                                    cikan.yedek.yas, cikan.yedek.poliklinik);
+        if (geri == NULL) {
+            printf("Geri alinamadi, bellek yetersiz.\n");
+            return;
+        }
+        geri->durum = cikan.yedek.durum;
+        if (!hash_ekle(&s->hash, geri)) {
+            free(geri);
+            printf("Geri alinamadi.\n");
+            return;
+        }
+        s->kayitlar = kayit_basa_ekle(s->kayitlar, geri);
+        s->agac = agac_ekle(s->agac, geri);
+        printf("Geri alindi: %d numarali silme islemi iptal edildi.\n", cikan.yedek.tc);
+        if (cikan.tur == ISLEM_SIL_SIRADA &&
+            kuyruk_ekle(&s->kuyruk, cikan.yedek.tc, cikan.yedek.ad)) {
+            printf("Hasta muayene sirasinin sonuna geri alindi.\n");
+        }
+        if (cikan.yedek.durum == 1) {
+            printf("Kayit muayenede durumunda geri geldi.\n");
+        }
+    }
+}
+
+/* Numara ile arama: hashIle 1 ise hash tablosu, 0 ise agac kullanilir. */
+static void arama_akis(const Sistem *s, int hashIle) {
+    int tc = 0;
+    Hasta *bulunan = NULL;
+
+    if (!sayi_oku("Hasta numarasi: ", &tc)) {
+        printf("Gecersiz numara.\n");
+        return;
+    }
+    if (hashIle) {
+        bulunan = hash_ara(&s->hash, tc);
+    } else {
+        AgacDugum *dugum = agac_ara(s->agac, tc);
+        if (dugum != NULL) {
+            bulunan = dugum->hasta;
+        }
+    }
+    if (bulunan == NULL) {
+        printf("Kayit bulunamadi: %d\n", tc);
+    } else {
+        hasta_yazdir(bulunan);
+    }
+}
+
+/* Kayit numaralarini diziye alir, iki siralama ile siralar ve ikili arama yapar. */
+static void siralama_akis(const Sistem *s) {
+    int n = kayit_say(s->kayitlar);
+    int *dizi;
+    int *kopya;
+    int i = 0;
+    int ayni = 1;
+    int basarili;
+    double bas;
+    double mergeMs;
+    double insertionMs;
+    int hedef = 0;
+    const Hasta *gezen;
+
+    if (n == 0) {
+        printf("Kayit yok.\n");
+        return;
+    }
+    dizi = (int *)malloc(sizeof(int) * (size_t)n);
+    kopya = (int *)malloc(sizeof(int) * (size_t)n);
+    if (dizi == NULL || kopya == NULL) {
+        free(dizi);
+        free(kopya);
+        printf("Bellek yetersiz.\n");
+        return;
+    }
+    for (gezen = s->kayitlar; gezen != NULL && i < n; gezen = gezen->sonraki) {
+        dizi[i++] = gezen->tc;
+    }
+    for (i = 0; i < n; i++) {
+        kopya[i] = dizi[i];
+    }
+
+    bas = simdi_ms();
+    basarili = merge_sort(dizi, n);
+    mergeMs = simdi_ms() - bas;
+    bas = simdi_ms();
+    insertion_sort(kopya, n);
+    insertionMs = simdi_ms() - bas;
+
+    for (i = 0; i < n; i++) {
+        if (dizi[i] != kopya[i]) {
+            ayni = 0;
+            break;
+        }
+    }
+    printf("Kayit sayisi  : %d\n", n);
+    printf("Merge Sort    : %.3f ms\n", mergeMs);
+    printf("Insertion Sort: %.3f ms\n", insertionMs);
+    printf("Iki siralama sonucu ayni mi: %s\n", ayni ? "evet" : "hayir");
+    printf("Ilk 5 kayit no: ");
+    for (i = 0; i < 5 && i < n; i++) {
+        printf("%d ", dizi[i]);
+    }
+    printf("\nSon 5 kayit no: ");
+    for (i = (n > 5 ? n - 5 : 0); i < n; i++) {
+        printf("%d ", dizi[i]);
+    }
+    printf("\n");
+
+    if (sayi_oku("Ikili aramada aranacak hasta no: ", &hedef)) {
+        int indeks = ikili_arama(dizi, n, hedef);
+        if (indeks == -1) {
+            printf("Kayit bulunamadi: %d\n", hedef);
+        } else {
+            printf("Hasta no %d sirali dizide %d. indistir.\n", hedef, indeks);
+        }
+    } else if (!girdi_bitti) {
+        printf("Gecersiz numara.\n");
+    }
+    if (!basarili) {
+        printf("Uyari: merge sort icin bellek yetersizdi.\n");
+    }
+    free(dizi);
+    free(kopya);
+}
+
+/* Graf islemleri icin poliklinik adi sorar, indistir. Bulunamazsa -1. */
+static int dugum_sor(const Sistem *s, const char *soru) {
+    char ad[GRAF_AD_UZUNLUK];
+    int indeks;
+
+    if (s->graf.dugumSayisi == 0) {
+        printf("Sevk agi bos (%s yuklenemedi).\n", GRAF_YOLU);
+        return -1;
+    }
+    metin_oku(soru, ad, GRAF_AD_UZUNLUK);
+    indeks = graf_dugum_bul(&s->graf, ad);
+    if (indeks == -1) {
+        printf("Poliklinik bulunamadi: %s\n", ad);
+    }
+    return indeks;
 }
 
 /*
- * Deneysel olcum. Ayni is yuku hem bagli listeye hem agaca verilir,
- * sureler karsilastirilir. Cikti CSV bicimindedir, rapor tablosu bu
- * veriden uretilir.
+ * Deneysel olcum: 1000, 10000 ve 100000 kayit icin siralama, arama,
+ * ekleme sureleri olculur. Sonuclar ekrana ve benchmark.csv dosyasina yazilir.
  */
 static void benchmark(void) {
     const int boyutlar[3] = {1000, 10000, 100000};
-    int i, j;
-    FILE *csv = fopen("03_Olcum/benchmark.csv", "w");
+    FILE *csv = fopen(CIKTI_CSV, "w");
+    int b;
 
-    printf("boyut;ekleme_liste_ms;ekleme_agac_ms;arama_liste_ms;arama_agac_ms;agac_yukseklik\n");
+    printf("boyut;merge_ms;insertion_ms;ikili_arama_ms;liste_ekleme_ms;liste_arama_ms;"
+           "agac_ekleme_ms;agac_arama_ms;agac_yukseklik;hash_ekleme_ms;hash_arama_ms\n");
     if (csv != NULL) {
-        fprintf(csv, "boyut;ekleme_liste_ms;ekleme_agac_ms;arama_liste_ms;arama_agac_ms;agac_yukseklik\n");
+        fprintf(csv, "boyut;merge_ms;insertion_ms;ikili_arama_ms;liste_ekleme_ms;"
+                     "liste_arama_ms;agac_ekleme_ms;agac_arama_ms;agac_yukseklik;"
+                     "hash_ekleme_ms;hash_arama_ms\n");
     } else {
-        printf("Uyari: 03_Olcum/benchmark.csv yazilamadi, sonuclar yalnizca ekranda.\n");
+        printf("Uyari: %s yazilamadi, sonuclar yalnizca ekranda.\n", CIKTI_CSV);
     }
 
-    for (i = 0; i < 3; i++) {
-        int n = boyutlar[i];
+    for (b = 0; b < 3; b++) {
+        int n = boyutlar[b];
+        Hasta **dugumler = (Hasta **)malloc(sizeof(Hasta *) * (size_t)n);
+        int *anahtarlar = (int *)malloc(sizeof(int) * (size_t)n);
+        int *dizi1 = (int *)malloc(sizeof(int) * (size_t)n);
+        int *dizi2 = (int *)malloc(sizeof(int) * (size_t)n);
         Hasta *kayitlar = NULL;
         AgacDugum *agac = NULL;
-        int *numaralar = (int *)malloc(sizeof(int) * (size_t)n);
-        double bas, son;
-        double eklemeListe, eklemeAgac, aramaListe, aramaAgac;
+        HashTablo hash;
+        double mergeMs;
+        double insertionMs;
+        double ikiliMs;
+        double listeEklemeMs;
+        double listeAramaMs;
+        double agacEklemeMs;
+        double agacAramaMs;
+        double hashEklemeMs;
+        double hashAramaMs;
+        double bas;
+        int j;
+        int hashTamam = 1;
 
-        if (numaralar == NULL) {
-            printf("Bellek yetersiz.\n");
+        if (dugumler == NULL || anahtarlar == NULL || dizi1 == NULL || dizi2 == NULL) {
+            printf("Bellek yetersiz, olcum durduruldu.\n");
+            free(dugumler);
+            free(anahtarlar);
+            free(dizi1);
+            free(dizi2);
             if (csv != NULL) {
                 fclose(csv);
             }
             return;
         }
 
-        /* Karisik sirada numara uret, aksi halde agac zincire doner */
+        /* Karisik sirada benzersiz hasta numaralari */
         for (j = 0; j < n; j++) {
-            numaralar[j] = (j * 7919) % (n * 3) + 1;
+            anahtarlar[j] = (int)(((long long)j * 7919) % ((long long)n * 3)) + 1;
+            dizi1[j] = anahtarlar[j];
+            dizi2[j] = anahtarlar[j];
         }
 
         bas = simdi_ms();
+        if (!merge_sort(dizi1, n)) {
+            hashTamam = 0;
+        }
+        mergeMs = simdi_ms() - bas;
+        bas = simdi_ms();
+        insertion_sort(dizi2, n);
+        insertionMs = simdi_ms() - bas;
+
+        bas = simdi_ms();
         for (j = 0; j < n; j++) {
-            int eklendi = 0;
-            kayitlar = kayit_ekle(kayitlar, numaralar[j], "Deneme", 30, "Dahiliye", &eklendi);
-            if (!eklendi) {
+            (void)ikili_arama(dizi1, n, anahtarlar[j]);
+        }
+        ikiliMs = simdi_ms() - bas;
+
+        /* Dugumler onceden ayrilir, sure yalnizca yapi islemlerini olcer */
+        for (j = 0; j < n; j++) {
+            dugumler[j] = hasta_olustur(anahtarlar[j], "Deneme", 30, "Dahiliye");
+            if (dugumler[j] == NULL) {
                 break;
             }
         }
-        son = simdi_ms();
-        eklemeListe = son - bas;
-
-        /* Bellek yetmezse liste eksik kalir, sonraki adimda isaretci dizisi
-         * NULL uzerinden yuruyup cokerdi. Olcum burada durdurulur. */
-        if (j < n) {
+        if (j < n || !hashTamam) {
             printf("Bellek yetersiz, olcum durduruldu.\n");
-            free(numaralar);
-            agac_serbest(agac);
-            kayit_serbest(kayitlar);
+            for (j = 0; j < n; j++) {
+                if (dugumler[j] == NULL) {
+                    break;
+                }
+                free(dugumler[j]);
+            }
+            free(dugumler);
+            free(anahtarlar);
+            free(dizi1);
+            free(dizi2);
             if (csv != NULL) {
                 fclose(csv);
             }
             return;
         }
 
-        /* Agaca ekleme icin listenin tamamini gezmek gerekmiyor,
-           dugum isaretcisini tutan bir dizi kullaniyoruz */
-        Hasta **isaretciler = (Hasta **)malloc(sizeof(Hasta *) * (size_t)n);
-        if (isaretciler == NULL) {
-            printf("Bellek yetersiz.\n");
-            free(numaralar);
-            agac_serbest(agac);
-            kayit_serbest(kayitlar);
-            if (csv != NULL) {
-                fclose(csv);
+        bas = simdi_ms();
+        for (j = 0; j < n; j++) {
+            kayitlar = kayit_basa_ekle(kayitlar, dugumler[j]);
+        }
+        listeEklemeMs = simdi_ms() - bas;
+
+        bas = simdi_ms();
+        for (j = 0; j < n; j++) {
+            agac = agac_ekle(agac, dugumler[j]);
+        }
+        agacEklemeMs = simdi_ms() - bas;
+
+        hash_baslat(&hash);
+        bas = simdi_ms();
+        for (j = 0; j < n; j++) {
+            if (!hash_ekle(&hash, dugumler[j])) {
+                hashTamam = 0;
+                break;
             }
-            return;
         }
-        Hasta *gezen = kayitlar;
-        for (j = n - 1; j >= 0; j--) {
-            isaretciler[j] = gezen;
-            gezen = gezen->sonraki;
-        }
+        hashEklemeMs = simdi_ms() - bas;
 
         bas = simdi_ms();
         for (j = 0; j < n; j++) {
-            agac = agac_ekle(agac, isaretciler[j]);
+            (void)kayit_ara(kayitlar, anahtarlar[j]);
         }
-        son = simdi_ms();
-        eklemeAgac = son - bas;
+        listeAramaMs = simdi_ms() - bas;
 
         bas = simdi_ms();
         for (j = 0; j < n; j++) {
-            (void)kayit_ara(kayitlar, numaralar[j]);
+            (void)agac_ara(agac, anahtarlar[j]);
         }
-        son = simdi_ms();
-        aramaListe = son - bas;
+        agacAramaMs = simdi_ms() - bas;
 
         bas = simdi_ms();
         for (j = 0; j < n; j++) {
-            (void)agac_ara(agac, numaralar[j]);
+            (void)hash_ara(&hash, anahtarlar[j]);
         }
-        son = simdi_ms();
-        aramaAgac = son - bas;
+        hashAramaMs = simdi_ms() - bas;
 
-        printf("%d;%.3f;%.3f;%.3f;%.3f;%d\n", n, eklemeListe, eklemeAgac,
-               aramaListe, aramaAgac, agac_yukseklik(agac));
+        if (!hashTamam) {
+            printf("Bellek yetersiz, hash olcumu tamamlanamadi.\n");
+        }
+        printf("%d;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%d;%.3f;%.3f\n",
+               n, mergeMs, insertionMs, ikiliMs, listeEklemeMs, listeAramaMs,
+               agacEklemeMs, agacAramaMs, agac_yukseklik(agac),
+               hashEklemeMs, hashAramaMs);
         if (csv != NULL) {
-            fprintf(csv, "%d;%.3f;%.3f;%.3f;%.3f;%d\n", n, eklemeListe, eklemeAgac,
-                    aramaListe, aramaAgac, agac_yukseklik(agac));
+            fprintf(csv, "%d;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%d;%.3f;%.3f\n",
+                    n, mergeMs, insertionMs, ikiliMs, listeEklemeMs, listeAramaMs,
+                    agacEklemeMs, agacAramaMs, agac_yukseklik(agac),
+                    hashEklemeMs, hashAramaMs);
         }
 
-        free(isaretciler);
-        free(numaralar);
+        hash_serbest(&hash);
         agac_serbest(agac);
         kayit_serbest(kayitlar);
+        free(dugumler);
+        free(anahtarlar);
+        free(dizi1);
+        free(dizi2);
     }
     if (csv != NULL) {
         fclose(csv);
-        printf("Olcumler 03_Olcum/benchmark.csv dosyasina yazildi.\n");
+        printf("Olcumler %s dosyasina yazildi.\n", CIKTI_CSV);
     }
 }

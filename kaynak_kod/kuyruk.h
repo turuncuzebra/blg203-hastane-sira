@@ -3,18 +3,14 @@
 
 #define BEKLEYEN_AD_UZUNLUK 64
 
-/* Sirada bekleyen hasta kaydi. Kuyruk dugumu. */
+/* Sirada bekleyen hasta. Kuyruk dugumu. */
 typedef struct Bekleyen {
     int tc;
     char ad[BEKLEYEN_AD_UZUNLUK];
     struct Bekleyen *sonraki;
 } Bekleyen;
 
-/*
- * Kuyruk yapisi. Bas ve son isaretcisi birlikte tutuluyor, boylece
- * eleman ekleme O(1) oluyor. Tek isaretci olsaydi her eklemede
- * listenin sonuna kadar yurumek gerekirdi.
- */
+/* Kuyruk: bas ve son isaretcisi birlikte tutulur, ekleme O(1) olur. */
 typedef struct Kuyruk {
     Bekleyen *on;
     Bekleyen *arka;
@@ -22,11 +18,6 @@ typedef struct Kuyruk {
 } Kuyruk;
 
 void kuyruk_baslat(Kuyruk *k);
-
-/*
- * Sona ekleme. Basarili olursa 1, bellek yetersizse 0 doner.
- * Ayni hasta numarasi kuyrukta varsa ekleme yapilmaz.
- */
 int  kuyruk_ekle(Kuyruk *k, int tc, const char *ad);
 int  kuyruk_iceriyor(const Kuyruk *k, int tc);
 int  kuyruk_sil(Kuyruk *k, int tc);

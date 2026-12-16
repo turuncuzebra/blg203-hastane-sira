@@ -4,30 +4,28 @@
 #define AD_UZUNLUK 64
 #define POLIKLINIK_UZUNLUK 48
 
-/*
- * Hasta kaydinin tutuldugu yapi. Tek yonlu bagli listenin dugumu.
- * Agac ayni kayda isaretci ile baglanir, kayit bellekte tek kopya durur.
- */
+/* Hasta kaydi. Tek yonlu bagli listenin dugumu, diger yapilar ayni kayda isaret eder. */
 typedef struct Hasta {
-    int tc;                          /* hasta numarasi, arama anahtari */
+    int tc;
     char ad[AD_UZUNLUK];
     int yas;
     char poliklinik[POLIKLINIK_UZUNLUK];
-    int durum;                       /* 0 bekliyor, 1 muayenede */
-    struct Hasta *sonraki;           /* bagli liste baglantisi */
+    int durum;                  /* 0 bekliyor, 1 muayenede */
+    struct Hasta *sonraki;
 } Hasta;
 
-/*
- * Kayit defteri: tek yonlu bagli liste islemleri.
- * kayit_ekle bellek ayiramazsa listeyi degistirmez ve basarili
- * isaretini 0 yapar; cagiran taraf NULL kayitla islem yapmaz.
- */
-Hasta *kayit_ekle(Hasta *bas, int tc, const char *ad, int yas,
-                  const char *poliklinik, int *basarili);
+/* Yeni dugum ayirir. Alanlar dogruysa dugum, bellek yoksa NULL doner. */
+Hasta *hasta_olustur(int tc, const char *ad, int yas, const char *poliklinik);
+
+/* Bagli liste islemleri */
+Hasta *kayit_basa_ekle(Hasta *bas, Hasta *yeni);
+Hasta *kayit_sona_ekle(Hasta *bas, Hasta *yeni);
+Hasta *kayit_araya_ekle(Hasta *bas, int onceki_tc, Hasta *yeni, int *eklendi);
 Hasta *kayit_sil(Hasta *bas, int tc, Hasta *silinen);
 Hasta *kayit_ara(Hasta *bas, int tc);
 void   kayit_listele(const Hasta *bas);
 int    kayit_say(const Hasta *bas);
 void   kayit_serbest(Hasta *bas);
+void   hasta_yazdir(const Hasta *h);
 
 #endif

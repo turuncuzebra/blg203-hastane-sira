@@ -3,15 +3,18 @@
 
 #include "hasta.h"
 #include "agac.h"
+#include "hash.h"
+#include "graf.h"
 
-/*
- * Dosyadan hasta kayitlarini yukler. Kayitlar hem bagli listeye hem
- * agaca eklenir, boylece iki yapi ayni kayitlari paylasir.
- * Donus degeri yuklenen kayit sayisidir, dosya yoksa -1.
- */
-int dosya_oku(const char *yol, Hasta **kayitlar, AgacDugum **agac);
+/* CSV dosyasindan hastalari okur ve liste, agac, hash yapilarini doldurur.
+ * Donus: yuklenen kayit sayisi, dosya yoksa -1. */
+int dosya_oku(const char *yol, Hasta **kayitlar, AgacDugum **agac, HashTablo *hash);
 
-/* Kayitlari ayni bicimde dosyaya yazar. Yazilan kayit sayisini doner. */
+/* Kayitlari ayni bicimde dosyaya yazar. Donus: yazilan kayit sayisi. */
 int dosya_yaz(const char *yol, const Hasta *kayitlar);
+
+/* Poliklinik sevk agini CSV dosyasindan okur.
+ * Donus: kenar sayisi, dosya yoksa -1. */
+int dosya_graf_oku(const char *yol, Graf *graf);
 
 #endif

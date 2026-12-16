@@ -1,80 +1,86 @@
 # Hastane Hasta Sıra ve Bekleme Sistemi
 
-BLG203 Veri Yapıları, dönem projesi
-Cengiz Kılıç, 251205027
-İstanbul Rumeli Üniversitesi, Yapay Zekâ ve Makine Öğrenmesi
+BLG203 Veri Yapıları dönem projesi · Final teslimi  
+Cengiz Kılıç · 251205027  
+İstanbul Rumeli Üniversitesi · Yapay Zekâ ve Makine Öğrenmesi
 
-C11 ile yazılmış, konsol tabanlı hasta kayıt ve muayene sırası uygulaması.
-Harici kütüphane yok, derleme tek komut.
+C11 ile yazılmış, konsol tabanlı hasta kayıt, muayene sırası ve poliklinik sevk
+uygulaması. Harici kütüphane ve hazır veri yapısı kullanılmadı.
 
-**Depo:** https://github.com/gecekargosu/blg203-hastane-sira
+**Depo:** https://github.com/turuncuzebra/blg203-hastane-sira
 
-## Ekran görüntüleri
+## İçerik
 
-Açılış, numaraya göre arama ve ağaç üzerinden sıralı listeleme:
+| Öğe | Açıklama |
+|---|---|
+| `kaynak_kod/` | 19 dosya, 10 modül, 2357 satır C11 kaynağı |
+| `veri/` | hastalar.csv (1200 kayıt), demo_hastalar.csv (6 kayıt), poliklinik_graf.csv (10 poliklinik, 12 bağlantı), veri_uret.py |
+| `README.txt` | Derleme, çalıştırma, menü ve veri biçimleri kılavuzu |
+| `Rapor.pdf` | Teknik rapor, kapak + 15 içerik sayfası |
+| `Sunum.pptx` | 12 slaytlık final sunumu |
 
-![Arama ve sıralı listeleme](00_Kapak/ekran/ekran1.png)
+Teslim paketi masaüstündeki `BLG203 Proje Ödevi` klasöründe ZIP olarak durur.
 
-Üç hastanın muayene sırasına alınması ve ilk gelen ilk çıkar sırasıyla çağrılması:
+## Yedi zorunlu gereksinim
 
-![Kuyruk](00_Kapak/ekran/ekran2.png)
+| # | Gereksinim | Modül | Projedeki görevi |
+|---|---|---|---|
+| 1 | Bağlı liste | `hasta.c/.h` | Hasta kayıt defteri, başa/sona/araya ekleme, silme, arama |
+| 2 | Yığıt ve kuyruk | `yigit.c/.h`, `kuyruk.c/.h` | Son işlemi geri alma, muayene bekleme sırası |
+| 3 | İkili arama ağacı | `agac.c/.h` | Numaraya göre arama, silme, üç dolaşma, çizim |
+| 4 | Hash tablosu | `hash.c/.h` | 10007 kovalı zincirleme, arama, silme, istatistik |
+| 5 | Graf | `graf.c/.h` | Poliklinik sevk ağı, BFS, DFS, Dijkstra |
+| 6 | Sıralama ve arama | `siralama.c/.h` | Merge sort, insertion sort, ikili arama |
+| 7 | Dosya işlemleri | `dosya.c/.h` | CSV okuma/yazma, satır doğrulama, eksik dosya |
 
-Ağacın ekrana yatay çizimi ve dairesel poliklinik turu:
-
-![Ağaç ve dairesel tur](00_Kapak/ekran/ekran3.png)
-
-## Durum
-
-| Aşama | Tarih | Durum |
-|---|---|---|
-| Ara teslim (rapor, UML, kaynak kod, ölçüm) | 22 Kasım 2026 | Tamamlandı |
-| Final teslimi | 18 Aralık 2026 | Devam ediyor |
-| Sunum | 22 Aralık 2026 | Bekliyor |
-
-## Veri yapıları
-
-| Yapı | Kullanım yeri | Dosya |
-|---|---|---|
-| Tek yönlü bağlı liste | hasta kayıt defteri | `kaynak_kod/hasta.c` |
-| Kuyruk (FIFO) | muayene bekleme sırası | `kaynak_kod/kuyruk.c` |
-| İkili arama ağacı | numaraya göre arama, sıralı listeleme, çizim | `kaynak_kod/agac.c` |
-| Yığıt | son işlemi geri alma | `kaynak_kod/yigit.c` |
-| Dairesel bağlı liste | nöbetçi poliklinik turu | `kaynak_kod/dairesel.c` |
-| Dosya işlemleri | CSV okuma ve yazma | `kaynak_kod/dosya.c` |
+Ek yapı: nöbetçi poliklinik turu için dairesel bağlı liste (`dairesel.c/.h`).
+`main.c` menü, giriş doğrulama, akışlar ve performans ölçümünü içerir.
 
 ## Derleme ve çalıştırma
 
-```
-gcc -std=c11 -Wall -Wextra -O2 -o hastane.exe kaynak_kod/*.c
-hastane.exe                         1200 kayıtlık veri ile açılır
-hastane.exe veri/demo_hastalar.csv  12 kayıtlık demo verisi
-hastane.exe --benchmark             deneysel ölçümü çalıştırır
-```
-
-Derleme uyarı üretmez (gcc 16.2.0, MinGW-W64). Program veri dosyasını çalışma
-dizinine göre arar, bu nedenle proje kök dizininden çalıştırılmalıdır.
-
-## Klasör yapısı
+Git Bash veya PowerShell, proje kök klasöründe:
 
 ```
-Rapor.pdf      ara rapor, 15 sayfa
-UML.pdf        yapı, modül ve bağımlılık diyagramı
-README.txt     kullanım kılavuzu (paket içi sürüm)
-kaynak_kod/    13 dosya, 7 .c ve 6 .h
-veri/          hastalar.csv (1200), demo_hastalar.csv (12), veri_uret.py
-03_Olcum/      benchmark.csv, --benchmark kipinde yazılır
-00_Kapak/      üreteç betikleri, ekran görüntüleri ve logo (pakete girmez)
+gcc -std=c11 -Wall -Wextra -O2 -o hastane kaynak_kod/*.c
 ```
 
-## Ölçüm
+Windows komut isteminde (`cmd.exe`) dosyalar açıkça yazılır:
 
-`--benchmark` kipi 1000, 10 000 ve 100 000 kayıtta ekleme ve arama süresini ölçer,
-ağacın yüksekliğini de yazar ve sonucu `03_Olcum/benchmark.csv` dosyasına kaydeder. Kayıt sayısı arttıkça ağaçtaki
-karşılaştırma sayısı artar. Aynı ölçüm kuyruk için yapılmaz, çünkü kuyrukta
-ekleme ve çağırma sabit zamanda tamamlanır.
+```
+gcc -std=c11 -Wall -Wextra -O2 -o hastane.exe kaynak_kod\hasta.c kaynak_kod\agac.c kaynak_kod\hash.c kaynak_kod\kuyruk.c kaynak_kod\yigit.c kaynak_kod\dairesel.c kaynak_kod\graf.c kaynak_kod\siralama.c kaynak_kod\dosya.c kaynak_kod\main.c
+```
+
+Derleyici: GCC (TDM-GCC 9.2.0, 64 bit). IDE: Embarcadero Dev-C++ 6.3.
+Derleme 0 uyarı ve 0 hata verir.
+
+```
+hastane                          veri/hastalar.csv (1200 kayıt) ile açılır
+hastane veri/demo_hastalar.csv   6 kayıtlık demo dosyası ile açılır
+hastane --benchmark              ölçüm yapar, benchmark.csv yazar
+```
+
+Program veri klasörünü çalışma dizinine göre arar, proje kökünde çalıştırılmalıdır.
+Çıkışta (menü 0) kayıtlar aynı CSV dosyasına yazılır.
+
+## Veri biçimleri
+
+Hasta dosyası: `tc;ad;yas;poliklinik;durum` (durum 0 bekliyor, 1 muayenede).  
+Graf dosyası: `kaynak;hedef;mesafe` (mesafe metre, yönsüz kenar).
+
+Bozuk satırlar, eksik veya fazla alanlar, uzun satırlar ve tekrar eden numaralar
+atlanır ve uyarı yazılır. Dosya yoksa program çökmez, boş kayıtla açılır.
+
+## Ölçüm (`hastane --benchmark`)
+
+| Kayıt | Merge (ms) | Insertion (ms) | Hash arama (ms) | BST arama (ms) | Liste arama (ms) | BST yüksekliği |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1.000 | 0,022 | 0,066 | 0,001 | 0,015 | 0,950 | 17 |
+| 10.000 | 0,169 | 7,417 | 0,033 | 0,359 | 150,327 | 26 |
+| 100.000 | 1,754 | 664,446 | 0,911 | 12,327 | 35.184,260 | 59 |
 
 ## Notlar
 
-- Kaynak dosyalar ASCII tutuldu, belgeler tam Türkçe karakter kullanır.
-- Ağaç dengeli değildir (AVL yok). Bu, raporun sınırlar bölümünde yazılıdır.
-- Yapay zekâ kullanımı raporun 11. bölümünde açıklanmıştır.
+- Kaynak dosyalar ASCII Türkçe içerir, belgeler tam Türkçe karakter kullanır.
+- Video bağlantısı yoktur, ders sorumlusu ekran kaydını sınıf grubunda iptal etti.
+  Bu durum README.txt içinde de yazılıdır.
+- Yapay zekâ kullanımı raporun "Yapay Zekâ Kullanım Beyanı" bölümündedir.
