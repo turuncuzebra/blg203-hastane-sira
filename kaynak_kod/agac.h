@@ -11,7 +11,7 @@ typedef struct AgacDugum {
     struct AgacDugum *sag;
 } AgacDugum;
 
-AgacDugum *agac_ekle(AgacDugum *kok, Hasta *h);
+AgacDugum *agac_ekle(AgacDugum *kok, Hasta *h, int *eklendi);
 AgacDugum *agac_ara(AgacDugum *kok, int tc);
 AgacDugum *agac_sil(AgacDugum *kok, int tc);
 void agac_sirali(const AgacDugum *kok);      /* inorder */

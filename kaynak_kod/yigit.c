@@ -3,7 +3,8 @@
 #include "yigit.h"
 
 /* Yigita ekleme (push). Bagli liste ile kuruldu, ekleme ve cikarma O(1). */
-Islem *yigit_ekle(Islem *tepe, IslemTuru tur, const Hasta *h, int *basarili) {
+Islem *yigit_ekle(Islem *tepe, IslemTuru tur, const Hasta *h,
+                  int onceki_tc, int sira, int *basarili) {
     Islem *yeni;
 
     if (basarili != NULL) {
@@ -18,6 +19,8 @@ Islem *yigit_ekle(Islem *tepe, IslemTuru tur, const Hasta *h, int *basarili) {
         return tepe;
     }
     yeni->tur = tur;
+    yeni->onceki_tc = onceki_tc;
+    yeni->sira = sira;
     yeni->yedek = *h;
     yeni->yedek.sonraki = NULL;
     yeni->sonraki = tepe;

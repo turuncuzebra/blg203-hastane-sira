@@ -19,7 +19,9 @@ typedef struct Kuyruk {
 
 void kuyruk_baslat(Kuyruk *k);
 int  kuyruk_ekle(Kuyruk *k, int tc, const char *ad);
+int  kuyruk_ekle_sirali(Kuyruk *k, int tc, const char *ad, int sira);
 int  kuyruk_iceriyor(const Kuyruk *k, int tc);
+int  kuyruk_sirasi(const Kuyruk *k, int tc);
 int  kuyruk_sil(Kuyruk *k, int tc);
 int  kuyruk_cikar(Kuyruk *k, int *tc, char *ad);
 void kuyruk_listele(const Kuyruk *k);

@@ -62,7 +62,7 @@ int dosya_oku(const char *yol, Hasta **kayitlar, AgacDugum **agac, HashTablo *ha
         int tc = 0;
         int yas = 0;
         int durum = 0;
-        int okunan = 0;
+        int eklendi = 0;
         Hasta *yeni;
 
         if (strchr(satir, '\n') == NULL && !feof(dosya)) {
@@ -101,19 +101,13 @@ int dosya_oku(const char *yol, Hasta **kayitlar, AgacDugum **agac, HashTablo *ha
             atlanan++;
             continue;
         }
-        if (alanlar[2][0] != '\0' && !sayi_alani(alanlar[2], &yas)) {
+        if (!sayi_alani(alanlar[2], &yas) || yas < 0 || yas > YAS_UST) {
             atlanan++;
             continue;
         }
-        if (yas < 0 || yas > YAS_UST) {
+        if (!sayi_alani(alanlar[4], &durum) || (durum != 0 && durum != 1)) {
             atlanan++;
             continue;
-        }
-        if (alanlar[4][0] != '\0') {
-            if (!sayi_alani(alanlar[4], &okunan) || (okunan != 0 && okunan != 1)) {
-                okunan = 0;
-            }
-            durum = okunan;
         }
         if (hash_ara(hash, tc) != NULL) {
             atlanan++;
@@ -131,8 +125,14 @@ int dosya_oku(const char *yol, Hasta **kayitlar, AgacDugum **agac, HashTablo *ha
             atlanan++;
             break;
         }
+        *agac = agac_ekle(*agac, yeni, &eklendi);
+        if (!eklendi) {
+            hash_sil(hash, tc);
+            free(yeni);
+            atlanan++;
+            break;
+        }
         *kayitlar = kayit_basa_ekle(*kayitlar, yeni);
-        *agac = agac_ekle(*agac, yeni);
         sayac++;
     }
 
@@ -146,20 +146,15 @@ int dosya_oku(const char *yol, Hasta **kayitlar, AgacDugum **agac, HashTablo *ha
 /* Kayitlari dosyaya yazar. Liste basa ekleme yaptigi icin dugumler
  * ters sirada yazilir, dosya sirasi oturumlar arasinda korunur. */
 int dosya_yaz(const char *yol, const Hasta *kayitlar) {
-    FILE *dosya = fopen(yol, "w");
     int sayac = kayit_say(kayitlar);
     const Hasta **isaretciler = NULL;
+    FILE *dosya;
     int yazmaHatasi = 0;
     int i;
 
-    if (dosya == NULL) {
-        printf("Dosya yazilamadi: %s\n", yol);
-        return -1;
-    }
     if (sayac > 0) {
         isaretciler = (const Hasta **)malloc(sizeof(Hasta *) * (size_t)sayac);
         if (isaretciler == NULL) {
-            fclose(dosya);
             printf("Bellek yetersiz, dosya yazilamadi.\n");
             return -1;
         }
@@ -167,6 +162,12 @@ int dosya_yaz(const char *yol, const Hasta *kayitlar) {
         for (const Hasta *gezen = kayitlar; gezen != NULL && i < sayac; gezen = gezen->sonraki) {
             isaretciler[i++] = gezen;
         }
+    }
+    dosya = fopen(yol, "w");
+    if (dosya == NULL) {
+        free(isaretciler);
+        printf("Dosya yazilamadi: %s\n", yol);
+        return -1;
     }
 
     fprintf(dosya, "tc;ad;yas;poliklinik;durum\n");

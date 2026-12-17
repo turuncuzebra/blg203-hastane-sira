@@ -96,18 +96,21 @@ Poliklinik sevk ağı (poliklinik_graf.csv):
   programı çökertmedi; uyarı verip menüye döndü.
 - Eksik veri dosyası senaryosu denendi; program boş kayıtla açıldı.
 - Kayıt ekleme (başa/sona/araya), silme ve geri alma ağaç, hash ve kuyrukla
-  tutarlı çalıştı. Kuyrukta bekleyen hasta silinip geri alınırsa sıranın
-  sonuna geri eklenir, muayenedeki hastanın durumu korunur.
-- Bozuk satır denetimi: eksik veya fazla alan, uzun satır, boş ad, geçersiz
-  numara/yaş ve tekrar eden numara reddedilir; uyarı yazılır.
+  tutarlı çalıştı. Kuyrukta bekleyen hasta silinip geri alınırsa sıradaki ve
+  listedeki eski yerine döner, muayenedeki hastanın durumu korunur.
+- Bozuk satır denetimi: eksik veya fazla alan, uzun satır, boş ad, boş veya
+  geçersiz numara, 0-130 dışı yaş, 0/1 dışı durum ve tekrar eden numara
+  reddedilir; uyarı yazılır.
 - Ölçüm: 20 numaralı menü ya da "hastane --benchmark" komutu sonuçları
-  çalışma klasöründeki benchmark.csv dosyasına yazar; tablo ve grafikler
-  raporun Deneysel Sonuçlar bölümündedir.
+  çalışma klasöründeki benchmark.csv dosyasına yazar. Raporun Deneysel
+  Sonuçlar bölümünde üç çalıştırmanın ortanca değerleri ve tablo ile
+  grafikler yer alır.
 
 8. VİDEO BAĞLANTISI
 Ders sorumlusu ekran kaydı videosunu sınıf grubunda iptal etti. Bu nedenle
 projede video bağlantısı bulunmamaktadır.
 
 9. YAPAY ZEKÂ KULLANIMI
-Yapay zekâ araçlarından destek alınan konular raporun "Yapay Zekâ Kullanım
-Beyanı" bölümünde açıkça yazılmıştır.
+Geliştirme sürecinde Freebuff AI aracından destek alınmıştır. Kullanılan
+konular ve amaçlar raporun "Yapay Zekâ Kullanım Beyanı" bölümünde açıkça
+yazılmıştır.

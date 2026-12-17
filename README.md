@@ -13,13 +13,13 @@ uygulaması. Harici kütüphane ve hazır veri yapısı kullanılmadı.
 
 | Öğe | Açıklama |
 |---|---|
-| `kaynak_kod/` | 19 dosya, 10 modül, 2357 satır C11 kaynağı |
+| `kaynak_kod/` | 19 dosya, 10 modül, 2493 satır C11 kaynağı |
 | `veri/` | hastalar.csv (1200 kayıt), demo_hastalar.csv (6 kayıt), poliklinik_graf.csv (10 poliklinik, 12 bağlantı), veri_uret.py |
 | `README.txt` | Derleme, çalıştırma, menü ve veri biçimleri kılavuzu |
-| `Rapor.pdf` | Teknik rapor, kapak + 15 içerik sayfası |
+| `Rapor.pdf` | Teknik rapor, kapak + 14 içerik sayfası (15 sayfa) |
 | `Sunum.pptx` | 12 slaytlık final sunumu |
 
-Teslim paketi masaüstündeki `BLG203 Proje Ödevi` klasöründe ZIP olarak durur.
+Teslim paketi masaüstündeki `proje ödevleri uzeme yüklenecekler` klasöründe ZIP olarak durur.
 
 ## Yedi zorunlu gereksinim
 
@@ -72,15 +72,20 @@ atlanır ve uyarı yazılır. Dosya yoksa program çökmez, boş kayıtla açıl
 
 ## Ölçüm (`hastane --benchmark`)
 
+Her boyut üç kez çalıştırılmış, tabloda ortanca (medyan) değerler vardır.
+Ölçüm makinesi: 12. nesil Intel Core i7-12700H (14 çekirdek, 20 iş parçacığı,
+2,3 GHz), 16 GB RAM, Windows 11, GCC 9.2.0 `-O2`.
+
 | Kayıt | Merge (ms) | Insertion (ms) | Hash arama (ms) | BST arama (ms) | Liste arama (ms) | BST yüksekliği |
 |---:|---:|---:|---:|---:|---:|---:|
-| 1.000 | 0,022 | 0,066 | 0,001 | 0,015 | 0,950 | 17 |
-| 10.000 | 0,169 | 7,417 | 0,033 | 0,359 | 150,327 | 26 |
-| 100.000 | 1,754 | 664,446 | 0,911 | 12,327 | 35.184,260 | 59 |
+| 1.000 | 0,021 | 0,072 | 0,001 | 0,017 | 1,013 | 17 |
+| 10.000 | 0,164 | 6,610 | 0,032 | 0,388 | 148,165 | 26 |
+| 100.000 | 1,615 | 668,632 | 0,947 | 10,712 | 30.403,870 | 59 |
 
 ## Notlar
 
 - Kaynak dosyalar ASCII Türkçe içerir, belgeler tam Türkçe karakter kullanır.
 - Video bağlantısı yoktur, ders sorumlusu ekran kaydını sınıf grubunda iptal etti.
   Bu durum README.txt içinde de yazılıdır.
-- Yapay zekâ kullanımı raporun "Yapay Zekâ Kullanım Beyanı" bölümündedir.
+- Geliştirmede Freebuff AI aracından destek alınmıştır. Kullanılan yerler ve amaçlar
+  raporun "Yapay Zekâ Kullanım Beyanı" bölümünde açıkça yazılmıştır.

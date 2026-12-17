@@ -9,6 +9,20 @@ void kuyruk_baslat(Kuyruk *k) {
     k->adet = 0;
 }
 
+/* Yeni kuyruk dugumu ayirir. */
+static Bekleyen *dugum_olustur(int tc, const char *ad) {
+    Bekleyen *yeni = (Bekleyen *)malloc(sizeof(Bekleyen));
+
+    if (yeni == NULL) {
+        printf("Bellek yetersiz, hasta siraya eklenemedi.\n");
+        return NULL;
+    }
+    yeni->tc = tc;
+    snprintf(yeni->ad, BEKLEYEN_AD_UZUNLUK, "%s", ad);
+    yeni->sonraki = NULL;
+    return yeni;
+}
+
 /* Numarasi verilen hasta kuyrukta bekliyor mu? */
 int kuyruk_iceriyor(const Kuyruk *k, int tc) {
     const Bekleyen *gezen = k->on;
@@ -22,6 +36,21 @@ int kuyruk_iceriyor(const Kuyruk *k, int tc) {
     return 0;
 }
 
+/* Hastanin kuyruktaki sirasini (1'den baslar) dondurur, yoksa 0. */
+int kuyruk_sirasi(const Kuyruk *k, int tc) {
+    const Bekleyen *gezen = k->on;
+    int sira = 1;
+
+    while (gezen != NULL) {
+        if (gezen->tc == tc) {
+            return sira;
+        }
+        gezen = gezen->sonraki;
+        sira++;
+    }
+    return 0;
+}
+
 /* Kuyrugun sonuna ekleme (FIFO). Ayni numara ikinci kez eklenmez. */
 int kuyruk_ekle(Kuyruk *k, int tc, const char *ad) {
     Bekleyen *yeni;
@@ -29,20 +58,59 @@ int kuyruk_ekle(Kuyruk *k, int tc, const char *ad) {
     if (kuyruk_iceriyor(k, tc)) {
         return 0;
     }
-    yeni = (Bekleyen *)malloc(sizeof(Bekleyen));
+    yeni = dugum_olustur(tc, ad);
     if (yeni == NULL) {
-        printf("Bellek yetersiz, hasta siraya eklenemedi.\n");
         return 0;
     }
-    yeni->tc = tc;
-    snprintf(yeni->ad, BEKLEYEN_AD_UZUNLUK, "%s", ad);
-    yeni->sonraki = NULL;
-
     if (k->arka == NULL) {
         k->on = yeni;
         k->arka = yeni;
     } else {
         k->arka->sonraki = yeni;
+        k->arka = yeni;
+    }
+    k->adet++;
+    return 1;
+}
+
+/* Silme geri alinirken hastayi kuyruktaki eski sirasina koyar.
+ * Sira gecersizse veya kuyruk kisaldiysa sona ekler. */
+int kuyruk_ekle_sirali(Kuyruk *k, int tc, const char *ad, int sira) {
+    Bekleyen *yeni;
+    Bekleyen *onceki;
+    int i;
+
+    if (kuyruk_iceriyor(k, tc)) {
+        return 0;
+    }
+    yeni = dugum_olustur(tc, ad);
+    if (yeni == NULL) {
+        return 0;
+    }
+    if (k->on == NULL || sira < 1 || sira > k->adet) {
+        if (k->arka == NULL) {
+            k->on = yeni;
+            k->arka = yeni;
+        } else {
+            k->arka->sonraki = yeni;
+            k->arka = yeni;
+        }
+        k->adet++;
+        return 1;
+    }
+    if (sira == 1) {
+        yeni->sonraki = k->on;
+        k->on = yeni;
+        k->adet++;
+        return 1;
+    }
+    onceki = k->on;
+    for (i = 1; i < sira - 1; i++) {
+        onceki = onceki->sonraki;
+    }
+    yeni->sonraki = onceki->sonraki;
+    onceki->sonraki = yeni;
+    if (k->arka == onceki) {
         k->arka = yeni;
     }
     k->adet++;

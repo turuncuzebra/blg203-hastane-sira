@@ -2,8 +2,15 @@
 #include <stdlib.h>
 #include "agac.h"
 
-/* Eklemel: kucuk numara sola, buyuk numara saga gider. Ortalama O(log n). */
-AgacDugum *agac_ekle(AgacDugum *kok, Hasta *h) {
+/* Eklemel: kucuk numara sola, buyuk numara saga gider. Ortalama O(log n).
+ * Yeni dugum acilirsa *eklendi 1 olur; ayni numara varsa eklenmez. */
+AgacDugum *agac_ekle(AgacDugum *kok, Hasta *h, int *eklendi) {
+    if (eklendi != NULL) {
+        *eklendi = 0;
+    }
+    if (h == NULL) {
+        return kok;
+    }
     if (kok == NULL) {
         AgacDugum *yeni = (AgacDugum *)malloc(sizeof(AgacDugum));
         if (yeni == NULL) {
@@ -13,12 +20,15 @@ AgacDugum *agac_ekle(AgacDugum *kok, Hasta *h) {
         yeni->hasta = h;
         yeni->sol = NULL;
         yeni->sag = NULL;
+        if (eklendi != NULL) {
+            *eklendi = 1;
+        }
         return yeni;
     }
     if (h->tc < kok->hasta->tc) {
-        kok->sol = agac_ekle(kok->sol, h);
+        kok->sol = agac_ekle(kok->sol, h, eklendi);
     } else if (h->tc > kok->hasta->tc) {
-        kok->sag = agac_ekle(kok->sag, h);
+        kok->sag = agac_ekle(kok->sag, h, eklendi);
     }
     return kok;
 }
