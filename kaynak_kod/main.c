@@ -882,7 +882,7 @@ static void benchmark(void) {
         double hashAramaMs;
         double bas;
         int j;
-        int hashTamam = 1;
+        int hashTamam = 1, mergeTamam = 1;
         int agacTamam = 1;
 
         if (dugumler == NULL || anahtarlar == NULL || dizi1 == NULL || dizi2 == NULL ||
@@ -911,7 +911,7 @@ static void benchmark(void) {
 
         bas = simdi_ms();
         if (!merge_sort(dizi1, n)) {
-            hashTamam = 0;
+            mergeTamam = 0;
         }
         mergeMs = simdi_ms() - bas;
         bas = simdi_ms();
@@ -937,7 +937,7 @@ static void benchmark(void) {
                 break;
             }
         }
-        if (j < n || !hashTamam) {
+        if (j < n || !mergeTamam) {
             printf("Bellek yetersiz, olcum durduruldu.\n");
             for (j = 0; j < n; j++) {
                 if (dugumler[j] == NULL) {

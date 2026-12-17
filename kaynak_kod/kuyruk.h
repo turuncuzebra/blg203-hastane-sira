@@ -10,7 +10,7 @@ typedef struct Bekleyen {
     struct Bekleyen *sonraki;
 } Bekleyen;
 
-/* Kuyruk: bas ve son isaretcisi birlikte tutulur, ekleme O(1) olur. */
+/* Kuyruk: on/arka isaretcili; cikarma O(1), ekleme mukerrer kontroluyle O(n). */
 typedef struct Kuyruk {
     Bekleyen *on;
     Bekleyen *arka;
