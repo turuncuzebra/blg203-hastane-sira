@@ -13,10 +13,10 @@ uygulaması. Harici kütüphane ve hazır veri yapısı kullanılmadı.
 
 | Öğe | Açıklama |
 |---|---|
-| `kaynak_kod/` | 19 dosya, 10 modül, 2493 satır C11 kaynağı |
+| `kaynak_kod/` | 21 dosya, 11 modül, 2914 satır C11 kaynağı |
 | `veri/` | hastalar.csv (1200 kayıt), demo_hastalar.csv (6 kayıt), poliklinik_graf.csv (10 poliklinik, 12 bağlantı), veri_uret.py |
 | `README.txt` | Derleme, çalıştırma, menü ve veri biçimleri kılavuzu |
-| `Rapor.pdf` | Teknik rapor, kapak + 14 içerik sayfası (15 sayfa) |
+| `Rapor.pdf` | Teknik rapor, kapak + 15 içerik sayfası (16 sayfa) |
 | `Sunum.pptx` | 12 slaytlık final sunumu |
 
 Teslim paketi masaüstündeki `proje ödevleri uzeme yüklenecekler` klasöründe ZIP olarak durur.
@@ -30,10 +30,10 @@ Teslim paketi masaüstündeki `proje ödevleri uzeme yüklenecekler` klasöründ
 | 3 | İkili arama ağacı | `agac.c/.h` | Numaraya göre arama, silme, üç dolaşma, çizim |
 | 4 | Hash tablosu | `hash.c/.h` | 10007 kovalı zincirleme, arama, silme, istatistik |
 | 5 | Graf | `graf.c/.h` | Poliklinik sevk ağı, BFS, DFS, Dijkstra |
-| 6 | Sıralama ve arama | `siralama.c/.h` | Merge sort, insertion sort, ikili arama |
+| 6 | Sıralama ve arama | `siralama.c/.h` | Merge, quick, heap, insertion sort, ikili arama |
 | 7 | Dosya işlemleri | `dosya.c/.h` | CSV okuma/yazma, satır doğrulama, eksik dosya |
 
-Ek yapı: nöbetçi poliklinik turu için dairesel bağlı liste (`dairesel.c/.h`).
+Ek yapılar: nöbetçi poliklinik turu için dairesel bağlı liste (`dairesel.c/.h`), hasta adı öneki araması için çocuk-kardeş trie (`trie.c/.h`, düğüm 24 B), quick sort ve heap sort (`siralama.c/.h`).
 `main.c` menü, giriş doğrulama, akışlar ve performans ölçümünü içerir.
 
 ## Derleme ve çalıştırma
@@ -47,7 +47,7 @@ gcc -std=c11 -Wall -Wextra -O2 -o hastane kaynak_kod/*.c
 Windows komut isteminde (`cmd.exe`) dosyalar açıkça yazılır:
 
 ```
-gcc -std=c11 -Wall -Wextra -O2 -o hastane.exe kaynak_kod\hasta.c kaynak_kod\agac.c kaynak_kod\hash.c kaynak_kod\kuyruk.c kaynak_kod\yigit.c kaynak_kod\dairesel.c kaynak_kod\graf.c kaynak_kod\siralama.c kaynak_kod\dosya.c kaynak_kod\main.c
+gcc -std=c11 -Wall -Wextra -O2 -o hastane.exe kaynak_kod\hasta.c kaynak_kod\agac.c kaynak_kod\hash.c kaynak_kod\kuyruk.c kaynak_kod\yigit.c kaynak_kod\dairesel.c kaynak_kod\graf.c kaynak_kod\siralama.c kaynak_kod\trie.c kaynak_kod\dosya.c kaynak_kod\main.c
 ```
 
 Derleyici: GCC (TDM-GCC 9.2.0, 64 bit). IDE: Embarcadero Dev-C++ 6.3.
@@ -76,11 +76,14 @@ Her boyut üç kez çalıştırılmış, tabloda ortanca (medyan) değerler vard
 Ölçüm makinesi: 12. nesil Intel Core i7-12700H (14 çekirdek, 20 iş parçacığı,
 2,3 GHz), 16 GB RAM, Windows 11, GCC 9.2.0 `-O2`.
 
-| Kayıt | Merge (ms) | Insertion (ms) | Hash arama (ms) | BST arama (ms) | Liste arama (ms) | BST yüksekliği |
-|---:|---:|---:|---:|---:|---:|---:|
-| 1.000 | 0,021 | 0,072 | 0,001 | 0,017 | 1,013 | 17 |
-| 10.000 | 0,164 | 6,610 | 0,032 | 0,388 | 148,165 | 26 |
-| 100.000 | 1,615 | 668,632 | 0,947 | 10,712 | 30.403,870 | 59 |
+| Kayıt | Merge | Quick | Heap | Insertion | Hash arama | BST arama | Liste arama | BST yüksekliği |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1.000 | 0,026 | 0,051 | 0,035 | 0,084 | 0,003 | 0,021 | 1,363 | 17 |
+| 10.000 | 0,281 | 0,624 | 0,426 | 7,206 | 0,040 | 0,453 | 168,636 | 26 |
+| 100.000 | 2,135 | 5,319 | 7,130 | 672,829 | 1,386 | 10,894 | 34.306,622 | 59 |
+
+Trie (menü 21): 6 kayıtlık demoda "Me" 1, "A" 2 eşleşme verir; 84 düğüm oluşur.
+Dört sıralama sonucu aynıdır (menü 19 program içinde doğrular).
 
 ## Notlar
 

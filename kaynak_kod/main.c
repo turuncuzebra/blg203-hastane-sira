@@ -3,7 +3,7 @@
  * BLG203 Veri Yapilari donem projesi - Cengiz Kilic 251205027
  *
  * Bagli liste, ikili arama agaci, hash tablosu, kuyruk, yigit,
- * dairesel liste, graf (BFS/DFS/Dijkstra), siralama ve ikili arama.
+ * dairesel liste, graf (BFS/DFS/Dijkstra), siralama, ikili arama ve trie.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +24,7 @@
 #include "graf.h"
 #include "siralama.h"
 #include "dosya.h"
+#include "trie.h"
 
 #define YAS_UST 130
 #define VERI_YOLU "veri/hastalar.csv"
@@ -40,6 +41,7 @@ typedef struct Sistem {
     Islem *yigit;               /* geri alma yigiti */
     Poliklinik *poliklinikSon;  /* dairesel liste */
     Graf graf;                  /* poliklinik sevk agi */
+    TrieDugum *trie;            /* hasta adi trie yapisi */
 } Sistem;
 
 /* Girdi akisi bittiginde 1 olur, menu dongusu temiz kapanir. */
@@ -55,6 +57,8 @@ static void hasta_sil_akis(Sistem *s);
 static void geri_al_akis(Sistem *s);
 static void arama_akis(const Sistem *s, int hashIle);
 static void siralama_akis(const Sistem *s);
+static void ad_onek_akis(const Sistem *s);
+static int trie_yenile(Sistem *s);
 static int dugum_sor(const Sistem *s, const char *soru);
 static void benchmark(void);
 
@@ -94,6 +98,9 @@ int main(int argc, char **argv) {
         printf("Uyari: %s bulunamadi. Bos kayitla basliyoruz.\n", veriYolu);
     } else {
         printf("%d hasta kaydi yuklendi.\n", kayit);
+    }
+    if (!trie_yenile(&s)) {
+        printf("Uyari: ad trie yapisi kurulamadi.\n");
     }
 
     while (calisiyor) {
@@ -265,6 +272,9 @@ int main(int argc, char **argv) {
         case 20:
             benchmark();
             break;
+        case 21:
+            ad_onek_akis(&s);
+            break;
         case 0:
             calisiyor = 0;
             break;
@@ -283,6 +293,7 @@ int main(int argc, char **argv) {
 
     /* Bellek temizligi: her yapi kendi dugumlerini serbest birakir */
     yigit_serbest(s.yigit);
+    trie_serbest(s.trie);
     kuyruk_serbest(&s.kuyruk);
     poliklinik_serbest(s.poliklinikSon);
     hash_serbest(&s.hash);
@@ -300,6 +311,7 @@ static void sistem_baslat(Sistem *s) {
     s->yigit = NULL;
     s->poliklinikSon = NULL;
     graf_baslat(&s->graf);
+    s->trie = NULL;
 }
 
 static void menuyu_yaz(void) {
@@ -326,9 +338,10 @@ static void menuyu_yaz(void) {
     printf("16) BFS dolasmasi\n");
     printf("17) DFS dolasmasi\n");
     printf("18) En kisa sevk yolu (Dijkstra)\n");
-    printf("-- Siralama ve arama --\n");
-    printf("19) Sirala ve ikili arama yap (merge / insertion)\n");
+    printf("-- Siralama, arama ve trie --\n");
+    printf("19) Sirala ve ikili arama yap (merge / quick / heap / insertion)\n");
     printf("20) Performans olcumu\n");
+    printf("21) Hasta adi onekine gore ara (trie)\n");
     printf(" 0) Cikis\n");
 }
 
@@ -491,6 +504,9 @@ static void hasta_ekle_akis(Sistem *s) {
     if (!yigitOk) {
         printf("Uyari: geri alma kaydi tutulamadi.\n");
     }
+    if (!trie_yenile(s)) {
+        printf("Uyari: ad trie yapisi guncellenemedi.\n");
+    }
 }
 
 /* Hasta silme: kayit liste, agac, hash ve siradan cikarilir. */
@@ -546,6 +562,9 @@ static void hasta_sil_akis(Sistem *s) {
     }
     if (!yigitOk) {
         printf("Uyari: geri alma kaydi tutulamadi.\n");
+    }
+    if (!trie_yenile(s)) {
+        printf("Uyari: ad trie yapisi guncellenemedi.\n");
     }
 }
 
@@ -609,6 +628,9 @@ static void geri_al_akis(Sistem *s) {
             printf("Kayit muayenede durumunda geri geldi.\n");
         }
     }
+    if (!trie_yenile(s)) {
+        printf("Uyari: ad trie yapisi guncellenemedi.\n");
+    }
 }
 
 /* Numara ile arama: hashIle 1 ise hash tablosu, 0 ise agac kullanilir. */
@@ -635,16 +657,87 @@ static void arama_akis(const Sistem *s, int hashIle) {
     }
 }
 
-/* Kayit numaralarini diziye alir, iki siralama ile siralar ve ikili arama yapar. */
+/* Trie'yi bagli listedeki guncel adlarla yeniden kurar. */
+static int trie_yenile(Sistem *s) {
+    TrieDugum *yeni = trie_kur(s->kayitlar);
+
+    if (yeni == NULL) {
+        return 0;
+    }
+    trie_serbest(s->trie);
+    s->trie = yeni;
+    return 1;
+}
+
+/* Kucuk harfli adi bagli listedeki yazimiyla eslestirir. */
+static const char *orijinal_ad(const Sistem *s, const char *kucuk) {
+    const Hasta *gezen;
+
+    for (gezen = s->kayitlar; gezen != NULL; gezen = gezen->sonraki) {
+        int i = 0;
+        while (gezen->ad[i] != '\0' && kucuk[i] != '\0') {
+            char c = gezen->ad[i];
+            if (c >= 'A' && c <= 'Z') {
+                c = (char)(c + ('a' - 'A'));
+            }
+            if (c != kucuk[i]) {
+                break;
+            }
+            i++;
+        }
+        if (gezen->ad[i] == '\0' && kucuk[i] == '\0') {
+            return gezen->ad;
+        }
+    }
+    return kucuk;
+}
+
+/* Hasta adlarinda onek aramasi yapar, ilk eslesen adlari listeler. */
+static void ad_onek_akis(const Sistem *s) {
+    char onek[AD_UZUNLUK];
+    char adlar[20][AD_UZUNLUK];
+    int toplam = 0;
+    int yazilan;
+    int i;
+
+    if (s->trie == NULL) {
+        printf("Trie yapisi bos.\n");
+        return;
+    }
+    metin_oku("Ad oneki: ", onek, AD_UZUNLUK);
+    if (onek[0] == '\0') {
+        printf("Onek bos olamaz.\n");
+        return;
+    }
+    yazilan = trie_onek_ara(s->trie, onek, adlar, 20, &toplam);
+    if (toplam == 0) {
+        printf("Onekle eslesen hasta adi yok: %s\n", onek);
+        return;
+    }
+    printf("Eslesen hasta sayisi: %d\n", toplam);
+    for (i = 0; i < yazilan; i++) {
+        printf("  %s\n", orijinal_ad(s, adlar[i]));
+    }
+    if (yazilan == 20) {
+        printf("  (en fazla 20 farkli ad gosterilir)\n");
+    }
+    printf("Trie dugum sayisi: %d\n", trie_dugum_say(s->trie));
+}
+
+/* Kayit numaralarini diziye alir, dort siralama ile siralar ve ikili arama yapar. */
 static void siralama_akis(const Sistem *s) {
     int n = kayit_say(s->kayitlar);
     int *dizi;
-    int *kopya;
+    int *quickDizi;
+    int *heapDizi;
+    int *insertionDizi;
     int i = 0;
     int ayni = 1;
     int basarili;
     double bas;
     double mergeMs;
+    double quickMs;
+    double heapMs;
     double insertionMs;
     int hedef = 0;
     const Hasta *gezen;
@@ -654,10 +747,14 @@ static void siralama_akis(const Sistem *s) {
         return;
     }
     dizi = (int *)malloc(sizeof(int) * (size_t)n);
-    kopya = (int *)malloc(sizeof(int) * (size_t)n);
-    if (dizi == NULL || kopya == NULL) {
+    quickDizi = (int *)malloc(sizeof(int) * (size_t)n);
+    heapDizi = (int *)malloc(sizeof(int) * (size_t)n);
+    insertionDizi = (int *)malloc(sizeof(int) * (size_t)n);
+    if (dizi == NULL || quickDizi == NULL || heapDizi == NULL || insertionDizi == NULL) {
         free(dizi);
-        free(kopya);
+        free(quickDizi);
+        free(heapDizi);
+        free(insertionDizi);
         printf("Bellek yetersiz.\n");
         return;
     }
@@ -665,26 +762,36 @@ static void siralama_akis(const Sistem *s) {
         dizi[i++] = gezen->tc;
     }
     for (i = 0; i < n; i++) {
-        kopya[i] = dizi[i];
+        quickDizi[i] = dizi[i];
+        heapDizi[i] = dizi[i];
+        insertionDizi[i] = dizi[i];
     }
 
     bas = simdi_ms();
     basarili = merge_sort(dizi, n);
     mergeMs = simdi_ms() - bas;
     bas = simdi_ms();
-    insertion_sort(kopya, n);
+    quick_sort(quickDizi, n);
+    quickMs = simdi_ms() - bas;
+    bas = simdi_ms();
+    heap_sort(heapDizi, n);
+    heapMs = simdi_ms() - bas;
+    bas = simdi_ms();
+    insertion_sort(insertionDizi, n);
     insertionMs = simdi_ms() - bas;
 
     for (i = 0; i < n; i++) {
-        if (dizi[i] != kopya[i]) {
+        if (dizi[i] != quickDizi[i] || dizi[i] != heapDizi[i] || dizi[i] != insertionDizi[i]) {
             ayni = 0;
             break;
         }
     }
     printf("Kayit sayisi  : %d\n", n);
     printf("Merge Sort    : %.3f ms\n", mergeMs);
+    printf("Quick Sort    : %.3f ms\n", quickMs);
+    printf("Heap Sort     : %.3f ms\n", heapMs);
     printf("Insertion Sort: %.3f ms\n", insertionMs);
-    printf("Iki siralama sonucu ayni mi: %s\n", ayni ? "evet" : "hayir");
+    printf("Dort siralama sonucu ayni mi: %s\n", ayni ? "evet" : "hayir");
     printf("Ilk 5 kayit no: ");
     for (i = 0; i < 5 && i < n; i++) {
         printf("%d ", dizi[i]);
@@ -709,7 +816,9 @@ static void siralama_akis(const Sistem *s) {
         printf("Uyari: merge sort icin bellek yetersizdi.\n");
     }
     free(dizi);
-    free(kopya);
+    free(quickDizi);
+    free(heapDizi);
+    free(insertionDizi);
 }
 
 /* Graf islemleri icin poliklinik adi sorar, indistir. Bulunamazsa -1. */
@@ -738,12 +847,13 @@ static void benchmark(void) {
     FILE *csv = fopen(CIKTI_CSV, "w");
     int b;
 
-    printf("boyut;merge_ms;insertion_ms;ikili_arama_ms;liste_ekleme_ms;liste_arama_ms;"
-           "agac_ekleme_ms;agac_arama_ms;agac_yukseklik;hash_ekleme_ms;hash_arama_ms\n");
+    printf("boyut;merge_ms;quick_ms;heap_ms;insertion_ms;ikili_arama_ms;"
+           "liste_ekleme_ms;liste_arama_ms;agac_ekleme_ms;agac_arama_ms;"
+           "agac_yukseklik;hash_ekleme_ms;hash_arama_ms\n");
     if (csv != NULL) {
-        fprintf(csv, "boyut;merge_ms;insertion_ms;ikili_arama_ms;liste_ekleme_ms;"
-                     "liste_arama_ms;agac_ekleme_ms;agac_arama_ms;agac_yukseklik;"
-                     "hash_ekleme_ms;hash_arama_ms\n");
+        fprintf(csv, "boyut;merge_ms;quick_ms;heap_ms;insertion_ms;ikili_arama_ms;"
+                     "liste_ekleme_ms;liste_arama_ms;agac_ekleme_ms;agac_arama_ms;"
+                     "agac_yukseklik;hash_ekleme_ms;hash_arama_ms\n");
     } else {
         printf("Uyari: %s yazilamadi, sonuclar yalnizca ekranda.\n", CIKTI_CSV);
     }
@@ -754,10 +864,14 @@ static void benchmark(void) {
         int *anahtarlar = (int *)malloc(sizeof(int) * (size_t)n);
         int *dizi1 = (int *)malloc(sizeof(int) * (size_t)n);
         int *dizi2 = (int *)malloc(sizeof(int) * (size_t)n);
+        int *dizi3 = (int *)malloc(sizeof(int) * (size_t)n);
+        int *dizi4 = (int *)malloc(sizeof(int) * (size_t)n);
         Hasta *kayitlar = NULL;
         AgacDugum *agac = NULL;
         HashTablo hash;
         double mergeMs;
+        double quickMs;
+        double heapMs;
         double insertionMs;
         double ikiliMs;
         double listeEklemeMs;
@@ -771,12 +885,15 @@ static void benchmark(void) {
         int hashTamam = 1;
         int agacTamam = 1;
 
-        if (dugumler == NULL || anahtarlar == NULL || dizi1 == NULL || dizi2 == NULL) {
+        if (dugumler == NULL || anahtarlar == NULL || dizi1 == NULL || dizi2 == NULL ||
+            dizi3 == NULL || dizi4 == NULL) {
             printf("Bellek yetersiz, olcum durduruldu.\n");
             free(dugumler);
             free(anahtarlar);
             free(dizi1);
             free(dizi2);
+            free(dizi3);
+            free(dizi4);
             if (csv != NULL) {
                 fclose(csv);
             }
@@ -788,6 +905,8 @@ static void benchmark(void) {
             anahtarlar[j] = (int)(((long long)j * 7919) % ((long long)n * 3)) + 1;
             dizi1[j] = anahtarlar[j];
             dizi2[j] = anahtarlar[j];
+            dizi3[j] = anahtarlar[j];
+            dizi4[j] = anahtarlar[j];
         }
 
         bas = simdi_ms();
@@ -796,7 +915,13 @@ static void benchmark(void) {
         }
         mergeMs = simdi_ms() - bas;
         bas = simdi_ms();
-        insertion_sort(dizi2, n);
+        quick_sort(dizi2, n);
+        quickMs = simdi_ms() - bas;
+        bas = simdi_ms();
+        heap_sort(dizi3, n);
+        heapMs = simdi_ms() - bas;
+        bas = simdi_ms();
+        insertion_sort(dizi4, n);
         insertionMs = simdi_ms() - bas;
 
         bas = simdi_ms();
@@ -824,6 +949,8 @@ static void benchmark(void) {
             free(anahtarlar);
             free(dizi1);
             free(dizi2);
+            free(dizi3);
+            free(dizi4);
             if (csv != NULL) {
                 fclose(csv);
             }
@@ -881,15 +1008,15 @@ static void benchmark(void) {
         if (!agacTamam) {
             printf("Bellek yetersiz, agac olcumu tamamlanamadi.\n");
         }
-        printf("%d;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%d;%.3f;%.3f\n",
-               n, mergeMs, insertionMs, ikiliMs, listeEklemeMs, listeAramaMs,
-               agacEklemeMs, agacAramaMs, agac_yukseklik(agac),
-               hashEklemeMs, hashAramaMs);
+        printf("%d;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%d;%.3f;%.3f\n",
+               n, mergeMs, quickMs, heapMs, insertionMs, ikiliMs,
+               listeEklemeMs, listeAramaMs, agacEklemeMs, agacAramaMs,
+               agac_yukseklik(agac), hashEklemeMs, hashAramaMs);
         if (csv != NULL) {
-            fprintf(csv, "%d;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%d;%.3f;%.3f\n",
-                    n, mergeMs, insertionMs, ikiliMs, listeEklemeMs, listeAramaMs,
-                    agacEklemeMs, agacAramaMs, agac_yukseklik(agac),
-                    hashEklemeMs, hashAramaMs);
+            fprintf(csv, "%d;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%.3f;%d;%.3f;%.3f\n",
+                    n, mergeMs, quickMs, heapMs, insertionMs, ikiliMs,
+                    listeEklemeMs, listeAramaMs, agacEklemeMs, agacAramaMs,
+                    agac_yukseklik(agac), hashEklemeMs, hashAramaMs);
         }
 
         hash_serbest(&hash);
@@ -899,6 +1026,8 @@ static void benchmark(void) {
         free(anahtarlar);
         free(dizi1);
         free(dizi2);
+        free(dizi3);
+        free(dizi4);
     }
     if (csv != NULL) {
         fclose(csv);

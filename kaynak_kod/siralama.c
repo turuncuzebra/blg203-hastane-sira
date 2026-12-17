@@ -1,6 +1,13 @@
 #include <stdlib.h>
 #include "siralama.h"
 
+/* Iki elemanin yerini degistirir. */
+static void takas(int *a, int *b) {
+    int gecici = *a;
+    *a = *b;
+    *b = gecici;
+}
+
 /* Iki sirali parcayi tek sirada birlestirir. */
 static void birlestir(int *dizi, int *yardim, int sol, int orta, int sag) {
     int i = sol;
@@ -47,6 +54,97 @@ int merge_sort(int *dizi, int n) {
     merge_alt(dizi, yardim, 0, n - 1);
     free(yardim);
     return 1;
+}
+
+/* Uc elemani kendi arasinda siralar, ortadaki indisteki medyan degeri dondurur. */
+static int medyan_indeks(int *dizi, int sol, int orta, int sag) {
+    if (dizi[orta] < dizi[sol]) {
+        takas(&dizi[orta], &dizi[sol]);
+    }
+    if (dizi[sag] < dizi[orta]) {
+        takas(&dizi[sag], &dizi[orta]);
+    }
+    if (dizi[orta] < dizi[sol]) {
+        takas(&dizi[orta], &dizi[sol]);
+    }
+    return orta;
+}
+
+/* Hoare bolumlemesi: medyan pivotla diziyi iki parcalara ayirir.
+ * Kucuk parca once islenir, yigit derinligi O(log n) kalir. */
+static void quick_alt(int *dizi, int sol, int sag) {
+    while (sol < sag) {
+        int orta = sol + (sag - sol) / 2;
+        int pivot = dizi[medyan_indeks(dizi, sol, orta, sag)];
+        int i = sol;
+        int j = sag;
+
+        while (i <= j) {
+            while (dizi[i] < pivot) {
+                i++;
+            }
+            while (dizi[j] > pivot) {
+                j--;
+            }
+            if (i <= j) {
+                takas(&dizi[i], &dizi[j]);
+                i++;
+                j--;
+            }
+        }
+        if (j - sol < sag - i) {
+            if (sol < j) {
+                quick_alt(dizi, sol, j);
+            }
+            sol = i;
+        } else {
+            if (i < sag) {
+                quick_alt(dizi, i, sag);
+            }
+            sag = j;
+        }
+    }
+}
+
+void quick_sort(int *dizi, int n) {
+    if (n > 1) {
+        quick_alt(dizi, 0, n - 1);
+    }
+}
+
+/* Kok indisteki elemani yigin ozelligini bozmayacak sekilde asagi indirir. */
+static void yigin_dusur(int *dizi, int kok, int n) {
+    int enBuyuk = kok;
+
+    while (1) {
+        int sol = 2 * kok + 1;
+        int sag = 2 * kok + 2;
+
+        if (sol < n && dizi[sol] > dizi[enBuyuk]) {
+            enBuyuk = sol;
+        }
+        if (sag < n && dizi[sag] > dizi[enBuyuk]) {
+            enBuyuk = sag;
+        }
+        if (enBuyuk == kok) {
+            break;
+        }
+        takas(&dizi[kok], &dizi[enBuyuk]);
+        kok = enBuyuk;
+    }
+}
+
+/* Diziyi en buyuk yigin haline getirir, kok ile sonu degistirip yigini kucultur. */
+void heap_sort(int *dizi, int n) {
+    int i;
+
+    for (i = n / 2 - 1; i >= 0; i--) {
+        yigin_dusur(dizi, i, n);
+    }
+    for (i = n - 1; i > 0; i--) {
+        takas(&dizi[0], &dizi[i]);
+        yigin_dusur(dizi, 0, i);
+    }
 }
 
 /* Her elemani onceki sirali parcadaki yerine kaydirarak yerlestirir. */
