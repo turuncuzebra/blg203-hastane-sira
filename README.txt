@@ -105,6 +105,9 @@ Poliklinik sevk ağı (poliklinik_graf.csv):
   çalışma klasöründeki benchmark.csv dosyasına yazar. Raporun Deneysel
   Sonuçlar bölümünde üç çalıştırmanın ortanca değerleri ve tablo ile
   grafikler yer alır.
+- Bellek denetimi: MSVC AddressSanitizer ile demo, 1200 kayıt, bozuk CSV,
+  eksik dosya ve ölçüm oturumlarında bellek hatası görülmedi. MSVC CRT
+  sızıntı denetimi sızıntı bildirmedi.
 
 8. VİDEO BAĞLANTISI
 Ders sorumlusu ekran kaydı videosunu sınıf grubunda iptal etti. Bu nedenle
