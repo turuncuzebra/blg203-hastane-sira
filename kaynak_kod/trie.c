@@ -83,7 +83,7 @@ static void alt_topla(const TrieDugum *dugum, char *tampon, int uzunluk,
     const TrieDugum *cocuk;
 
     if (dugum->adet > 0) {
-        *toplam += dugum->adet;
+        if (toplam != NULL) { *toplam += dugum->adet; }
         if (*yazilan < enFazla) {
             tampon[uzunluk] = '\0';
             strncpy(adlar[*yazilan], tampon, AD_UZUNLUK - 1);

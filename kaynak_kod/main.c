@@ -214,7 +214,7 @@ int main(int argc, char **argv) {
         case 13: {
             int tc = 0;
             Hasta *dugum;
-            if (!sayi_oku("Muayenesi bitecek hasta no: ", &tc)) {
+            if (!sayi_oku("Muayenesi bitecek hasta no: ", &tc) || tc <= 0) {
                 printf("Gecersiz numara.\n");
                 break;
             }

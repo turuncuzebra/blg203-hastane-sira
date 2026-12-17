@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include "agac.h"
 
-/* Eklemel: kucuk numara sola, buyuk numara saga gider. Ortalama O(log n).
+/* Ekleme: kucuk numara sola, buyuk numara saga gider. Ortalama O(log n).
  * Yeni dugum acilirsa *eklendi 1 olur; ayni numara varsa eklenmez. */
 AgacDugum *agac_ekle(AgacDugum *kok, Hasta *h, int *eklendi) {
     if (eklendi != NULL) {
