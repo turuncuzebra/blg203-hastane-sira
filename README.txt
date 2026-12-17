@@ -125,6 +125,5 @@ Ders sorumlusu ekran kaydı videosunu sınıf grubunda iptal etti. Bu nedenle
 projede video bağlantısı bulunmamaktadır.
 
 9. YAPAY ZEKÂ KULLANIMI
-Geliştirme sürecinde Freebuff AI aracından destek alınmıştır. Kullanılan
-konular ve amaçlar raporun "Yapay Zekâ Kullanım Beyanı" bölümünde açıkça
-yazılmıştır.
+Geliştirme sürecindeki yapay zekâ kullanımına ilişkin ayrıntılar raporun
+"Yapay Zekâ Kullanım Beyanı" bölümünde açıkça yazılmıştır.

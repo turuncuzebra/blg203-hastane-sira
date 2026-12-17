@@ -82,7 +82,7 @@ Her boyut üç kez çalıştırılmış, tabloda ortanca (medyan) değerler vard
 | 10.000 | 0,281 | 0,624 | 0,426 | 7,206 | 0,040 | 0,453 | 168,636 | 26 |
 | 100.000 | 2,135 | 5,319 | 7,130 | 672,829 | 1,386 | 10,894 | 34.306,622 | 59 |
 
-Trie (menü 21): 6 kayıtlık demoda "Me" 1, "A" 2 eşleşme verir; 84 düğüm oluşur.
+Trie (menü 21): 6 kayıtlık demoda "Me" 1, "A" 2 eşleşme verir; 66 düğüm oluşur.
 Dört sıralama sonucu aynıdır (menü 19 program içinde doğrular).
 
 ## Notlar
@@ -90,5 +90,5 @@ Dört sıralama sonucu aynıdır (menü 19 program içinde doğrular).
 - Kaynak dosyalar ASCII Türkçe içerir, belgeler tam Türkçe karakter kullanır.
 - Video bağlantısı yoktur, ders sorumlusu ekran kaydını sınıf grubunda iptal etti.
   Bu durum README.txt içinde de yazılıdır.
-- Geliştirmede Freebuff AI aracından destek alınmıştır. Kullanılan yerler ve amaçlar
-  raporun "Yapay Zekâ Kullanım Beyanı" bölümünde açıkça yazılmıştır.
+- Yapay zekâ kullanımına ilişkin ayrıntılar raporun "Yapay Zekâ Kullanım Beyanı"
+  bölümünde açıkça yazılmıştır.
